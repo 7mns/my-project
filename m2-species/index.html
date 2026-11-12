@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>極光白晝 ‧ 生態觀測箱 (Aurora Daylight Ecosystem)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      background: #02060c;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", "Microsoft JhengHei", sans-serif;
+      color: #e2f1fd;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    #canvas-container {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* 頂部精簡標題 HUD (極簡半透明，不遮擋視野) */
+    .top-bar {
+      position: absolute;
+      top: 16px;
+      left: 20px;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 400;
+      letter-spacing: 2.5px;
+      background: linear-gradient(135deg, #ffffff 0%, #a2e4ff 50%, #c88bff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 15px rgba(100, 180, 255, 0.3);
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      color: #7aa5c2;
+      letter-spacing: 1px;
+    }
+
+    /* 右上精簡數據浮標 (Mini Telemetry) */
+    .mini-telemetry {
+      position: absolute;
+      top: 16px;
+      right: 20px;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      gap: 12px;
+      background: rgba(3, 14, 26, 0.65);
+      border: 1px solid rgba(80, 180, 240, 0.2);
+      padding: 6px 14px;
+      border-radius: 20px;
+      backdrop-filter: blur(10px);
+      font-size: 0.72rem;
+      font-family: "SF Mono", "Courier New", monospace;
+    }
+
+    .tele-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      color: #8bb6d4;
+    }
+
+    .tele-val {
+      color: #bbf0ff;
+      font-weight: 600;
+    }
+
+    .tele-val.purple { color: #df9bff; }
+    .tele-val.warm { color: #ffad66; }
+
+    /* 世界觀百科 Modal (按需開啟，平時完全不佔空間) */
+    .modal-backdrop {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(1, 4, 10, 0.85);
+      backdrop-filter: blur(12px);
+      z-index: 100;
+      display: none;
+      justify-content: center;
+      align-items: center;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      opacity: 1;
+    }
+
+    .modal-card {
+      background: linear-gradient(145deg, rgba(8, 22, 38, 0.98), rgba(14, 10, 24, 0.98));
+      border: 1px solid rgba(90, 170, 230, 0.4);
+      border-radius: 18px;
+      width: 90%;
+      max-width: 680px;
+      max-height: 82vh;
+      overflow-y: auto;
+      padding: 28px;
+      color: #d1e8fa;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+      position: relative;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      background: rgba(40, 70, 100, 0.35);
+      border: 1px solid rgba(80, 160, 210, 0.35);
+      color: #a4d2f0;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+    }
+
+    .modal-close:hover {
+      background: rgba(80, 160, 210, 0.5);
+      color: #fff;
+    }
+
+    .modal-h2 {
+      font-size: 1.25rem;
+      font-weight: 500;
+      color: #79dbff;
+      margin-bottom: 6px;
+    }
+
+    .modal-desc {
+      font-size: 0.82rem;
+      color: #8db5d0;
+      line-height: 1.6;
+      margin-bottom: 18px;
+    }
+
+    .bio-card {
+      background: rgba(10, 25, 42, 0.6);
+      border: 1px solid rgba(60, 140, 190, 0.25);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .bio-card.purple {
+      background: rgba(24, 12, 34, 0.6);
+      border-color: rgba(170, 80, 230, 0.3);
+    }
+
+    .bio-card-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #38e2b8;
+      margin-bottom: 6px;
+    }
+
+    .bio-card.purple .bio-card-title {
+      color: #df88ff;
+    }
+
+    .bio-card-text {
+      font-size: 0.78rem;
+      color: #a0c4dc;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- p5.js 畫布容器 -->
+  <div id="canvas-container"></div>
+
+  <!-- 頂部極簡標籤 -->
+  <div class="top-bar">
+    <div class="brand-title">極光白晝 ‧ 生態觀測</div>
+    <div class="brand-sub" id="txt-habitat">地底熱力避難所：冰下火山暗河 ｜ 萬年冰蓋下層</div>
+  </div>
+
+  <!-- 右上精簡遙測浮標 -->
+  <div class="mini-telemetry">
+    <div class="tele-item">環境: <span class="tele-val" id="val-layer">地底暗河</span></div>
+    <div class="tele-item">水溫: <span class="tele-val">2.8°C</span></div>
+    <div class="tele-item">噴口: <span class="tele-val warm" id="val-vent-temp">120°C</span></div>
+    <div class="tele-item">發光苔電壓: <span class="tele-val purple" id="val-voltage">864 mV</span></div>
+    <div class="tele-item">電感魚: <span class="tele-val" id="val-fish-state">游弋巡航</span></div>
+  </div>
+
+
+
+  <!-- 世界觀簡報 Modal (點擊才打開) -->
+  <div class="modal-backdrop" id="bio-modal" onclick="closeModalOnBackdrop(event)">
+    <div class="modal-card">
+      <button class="modal-close" onclick="closeModal()">✕</button>
+      
+      <div class="modal-h2">極光白晝 ‧ 生態與物理運作</div>
+      <div class="modal-desc">
+        在無陽光照射、地表 -200°C 永夜的極端星體上，依靠厚達數公里的萬年冰蓋鎖住地核衰變熱能，在冰下形成水溫 2°C ~ 4°C 的避難所暗河，並由熱液噴口提供持續熱電物質閉環。
+      </div>
+
+      <div class="bio-card purple">
+        <div class="bio-card-title">🌿 生產者：發光苔 (Luminescent Hyphae / Moss)</div>
+        <div class="bio-card-text">
+          長相為生長在熱液火山玄武岩上的密集苔蘚叢，具有絲狀假根與挺立的細長孢子囊柄（Sporophytes）。其溫差發電囊橫跨 100°C 噴口與 2°C 暗河進行熱電固碳；微弱紫光是熱電轉化中的「高能電子洩壓螢光」；基部累積甲烷高壓蒸氣，能在噴口熄滅時爆發性彈射數百萬顆抗凍孢子。
+        </div>
+      </div>
+
+      <div class="bio-card">
+        <div class="bio-card-title">🐟 頂級捕食者：電感魚 (Galvanic Chimaera)</div>
+        <div class="bio-card-text">
+          具備典型深海銀鮫與電鰻的自然流線魚形。眼睛在永夜中完全退化為平滑眼窩，頭部生有柔軟多關節的羅倫氏電感觸鬚，以 3D 電場感知發光苔與小蝦。全身高水合膠質耐壓數百大氣壓，富含抗凍蛋白（AFP）在低於 0°C 水中保持超冷卻不結冰；每數年僅產下一枚巨大堅硬卵囊，成魚長年巡邏守護。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 載入 p5.js 渲染核心 -->
+  <script src="sketch.js"></script>
+
+  <!-- 輕量互動腳本 (無底部按鍵，純淨觀測 + 支援鍵盤熱鍵操作) -->
+  <script>
+    function setWorld(mode) {
+      worldMode = mode;
+      let valLayer = document.getElementById('val-layer');
+      if (valLayer) valLayer.innerText = mode === 'SUBTERRANEAN' ? '地底暗河' : '地表極光';
+      let habitat = document.getElementById('txt-habitat');
+      if (habitat) {
+        habitat.innerText = mode === 'SUBTERRANEAN' 
+          ? '地底熱力避難所：冰下火山暗河 ｜ 萬年冰蓋下層' 
+          : '地表絕境死區：表面 -200°C ｜ 氮冰原與地熱摩擦極光白晝';
+      }
+    }
+
+    function triggerMossSporeBurst() {
+      if (typeof mossColony !== 'undefined' && mossColony) {
+        mossColony.burstSpores();
+        triggerSporeSound();
+      }
+    }
+
+    function triggerMossVioletBleed() {
+      if (typeof mossColony !== 'undefined' && mossColony) {
+        mossColony.triggerVioletBleed();
+        triggerDischargeSound();
+      }
+    }
+
+    function cycleVentTemperature() {
+      if (ventTemp < 150) ventTemp = 195;
+      else if (ventTemp < 230) ventTemp = 280;
+      else ventTemp = 110;
+      let valVent = document.getElementById('val-vent-temp');
+      if (valVent) valVent.innerText = ventTemp + '°C';
+    }
+
+    function triggerFishStun() {
+      if (typeof electricFish !== 'undefined' && electricFish) {
+        electricFish.dischargeStun();
+      }
+    }
+
+    function toggleFishGuardEgg() {
+      if (typeof electricFish !== 'undefined' && electricFish) {
+        electricFish.toggleGuardEgg();
+      }
+    }
+
+    function toggleFishSpeed() {
+      if (typeof electricFish !== 'undefined' && electricFish) {
+        let isLow = electricFish.metabolicMode === 'LOW';
+        electricFish.metabolicMode = isLow ? 'ACTIVE' : 'LOW';
+        electricFish.maxSpeed = isLow ? 3.4 : 1.5;
+      }
+    }
+
+    function toggleAudioUI() {
+      toggleAudio();
+    }
+
+    function openModal() {
+      let modal = document.getElementById('bio-modal');
+      if (modal) modal.classList.add('open');
+    }
+
+    function closeModal() {
+      let modal = document.getElementById('bio-modal');
+      if (modal) modal.classList.remove('open');
+    }
+
+    function closeModalOnBackdrop(e) {
+      if (e.target.id === 'bio-modal') closeModal();
+    }
+
+    // 鍵盤熱鍵操作 (無須任何按鈕即可完整操控生態)
+    window.addEventListener('keydown', (e) => {
+      let k = e.key.toLowerCase();
+      if (e.key === 'Escape') closeModal();
+      if (k === '1') setWorld('SUBTERRANEAN');
+      if (k === '2') setWorld('SURFACE');
+      if (k === ' ' || e.key === 'Space') triggerFishStun();
+      if (k === 's') triggerMossSporeBurst();
+      if (k === 'b') triggerMossVioletBleed();
+      if (k === 'e') toggleFishGuardEgg();
+      if (k === 't') cycleVentTemperature();
+      if (k === 'm') toggleFishSpeed();
+      if (k === 'a') toggleAudioUI();
+    });
+
+    // 定期更新小遙測
+    setInterval(() => {
+      let dt = Math.max(10, ventTemp - 2.8);
+      let volt = Math.round(dt * 7.2);
+      let valVolt = document.getElementById('val-voltage');
+      if (valVolt) valVolt.innerText = volt + ' mV';
+
+      if (typeof electricFish !== 'undefined' && electricFish) {
+        let stateStr = '游弋巡航';
+        if (electricFish.state === 'GUARD_EGG') stateStr = '守護卵囊';
+        else if (electricFish.state === 'STRIKE') stateStr = '突刺放電';
+        else if (electricFish.state === 'HUNT') stateStr = '感應捕食';
+        let valState = document.getElementById('val-fish-state');
+        if (valState) valState.innerText = stateStr;
+      }
+    }, 150);
+  </script>
+</body>
+</html>
