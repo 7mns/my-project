@@ -1,33 +1,59 @@
 // =============================================================================
-// 極光白晝 ‧ 高擬真深海極限生態系 (Hyper-Realistic Deep-Sea Biome)
-// 生理機能與生態關係：
-// 1. 【地熱噴口 ➔ 發光苔】：玄武岩熱液裂隙溫差驅動生物微電流，長柄孢蒴固碳合成 ATP，釋放發光微孢子
-// 2. 【發光苔 ➔ 微型冰蝦】：冰蝦群聚啃食發光孢子，腹腔吸收紫金螢光，肌肉收縮產生毫伏級生物電場波紋
-// 3. 【微型冰蝦 ➔ 電感魚】：全盲電感魚以羅倫氏觸鬚三維電場定位，瞬間突刺放電麻痺獵物並吞食，體側線泛起能量波
-// 4. 【電感魚 ➔ 代際卵囊】：成魚盤旋巡邏守護溫水岩穴中的堅硬巨型卵囊
-// 5. 【物質分解 ➔ 熱液閉環】：代謝碎屑化為深海雪沉降裂隙重新礦化，達成 100% 完全閉環
-// 6. 【起源序幕】：外來巨型行星撞擊 ➔ 引力彈射地球成「流浪行星」 ➔ 萬年大冰封 ➔ 冰蓋保溫毯與深淵生命演化
+// 極光白晝 ‧ 3D 雙層極限生態觀測箱 (Three.js r128)
+// 1. 【地表 -200°C & 萬年冰蓋】：上方窒素冰原＋動態極光白晝＋半透明結晶冰蓋保溫毯
+// 2. 【地核熱液 ➔ 發光苔】：100°C+ 黑煙囪溫差驅動 Seebeck 生物電流，菌絲網與呼吸孢囊固碳
+// 3. 【發光苔 ➔ 微型冰蝦】：半透明節肢冰蝦啃食孢子，腹腔發光並以脈衝游動散發微電場
+// 4. 【微型冰蝦 ➔ 電感魚】：無眼高水合膠質銀鮫以羅倫氏觸鬚定位，突刺放電捕食並守護螺旋卵鞘
+// 5. 【物質閉環 & 起源序幕】：深海雪沉積回歸裂隙閉環；支援 3D 流浪行星撞擊起源動畫
 // =============================================================================
 
-let appState = 'SIMULATION';    // 預設直接進入即時生態模擬 (可按 O 鍵隨時觀看流浪行星起源史詩)
-let worldMode = 'SUBTERRANEAN'; // 'SUBTERRANEAN' | 'SURFACE'
-let showFoodChain = false;      // 預設關閉人造線條，保持 100% 純淨自然觀測 (按 F 可開啟能量微光流)
-let ventTemp = 120.0;          // 熱液噴口溫度 (°C)
-let ambientTemp = 2.8;         // 暗河水溫 (°C)
+let appState = 'SIMULATION';   // 'SIMULATION' | 'PROLOGUE'
+let cameraMode = 'DUAL';       // 'DUAL' | 'SUBTERRANEAN' | 'SURFACE'
+let showFoodChain = false;
+let ventTemp = 120;
+const ambientTemp = 2.8;
 
-// 主體物件
-let cosmicPrologue;            // 外來行星撞擊與流浪行星演化序幕管理器
-let foodChainVisualizer;       // 生物鏈能量流光波可視化器 (無任何幾何方框)
-let electricFish;              // 擬真深海電感銀鮫 (真實魚頭、鰓裂、鰭條、肌節、羅倫氏電感獵捕)
-let mossColony;                // 擬真發光苔 (高密度蘚苔墊、細長蒴柄、水滴發光孢蒴、溫差微電流)
-let hydrothermalChimney;       // 地質級玄武岩與硫化礦物熱液黑煙囪
-let eggNest;                   // 避風岩穴中之深海幾何硬殼魚卵
-let shrimps = [];              // 深海微型冰蝦 (啃食發光孢子、腹腔發光、散發肌肉生物微電)
-let marineSnow = [];           // 深海有機碎屑雪 (具景深模糊與流體擾動)
-let sporeClouds = [];          // 蘚苔釋放之真實微光孢子雲
-let shockwaves = [];           // 電震波
-let electricLightning = [];    // 生物放電雷弧
-let nutrientSparks = [];       // 生物鏈能量微粒 (苔蘚 ➔ 蝦 ➔ 魚)
+// Three.js 核心
+let scene, camera, renderer, controls, clock;
+let prologueScene, prologueCamera;
+let glowTexture = null;
+let basaltBumpTex = null;
+let organicBumpTex = null;
+let ringGlowTex = null;
+
+// 相機平滑過渡目標
+let camTransition = {
+  active: false,
+  targetPos: new THREE.Vector3(0, 1.35, 11.4),
+  targetLook: new THREE.Vector3(0.4, 0.3, 0),
+  progress: 1
+};
+
+// 場景環境與光照
+let abyssalFog;
+let ventLights = [];
+let auroraMat = null;
+let iceCapLight = null;
+let electricFlashLight = null;
+let waterShafts = [];
+
+// 生態主體
+let hydrothermalSystem = null;
+let mossColony = null;
+let eggNest = null;
+let electricFish = null;
+let shrimps = [];
+let marineSnow = null;
+let sporeBursts = [];
+let shockwaves = [];
+let lightningArcs = [];
+let foodChain3D = null;
+let prologue3D = null;
+
+// 滑鼠互動判定 (區分旋轉拖曳 vs 點擊投餵)
+let pointerDownPos = { x: 0, y: 0 };
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2();
 
 // 音效系統 (Web Audio)
 let audioCtx = null;
@@ -37,1764 +63,1864 @@ let droneGain = null;
 let electricOsc = null;
 let electricGain = null;
 
-// 地表極光星空
-let surfaceStars = [];
-
 // -----------------------------------------------------------------------------
-// 初始化
+// 確定性地形雜訊 (讓黑煙囪、發光苔與卵囊精準紮根在 3D 玄武岩面上)
 // -----------------------------------------------------------------------------
-function setup() {
-  let canvas = createCanvas(windowWidth, windowHeight);
-  if (document.getElementById('canvas-container')) {
-    canvas.parent('canvas-container');
-  }
-  colorMode(RGB, 255);
-  ellipseMode(CENTER);
-
-  // 初始化星空
-  for (let i = 0; i < 240; i++) {
-    surfaceStars.push({
-      x: random(width),
-      y: random(height * 0.7),
-      r: random(0.6, 2.0),
-      alpha: random(100, 255),
-      twinkle: random(0.01, 0.04)
-    });
-  }
-
-  // 初始化史詩起源序幕管理器
-  cosmicPrologue = new CosmicPrologueManager();
-
-  // 初始化純淨生物鏈能量流可視化器
-  foodChainVisualizer = new PureFoodChainVisualizer();
-
-  // 初始化地質玄武岩黑煙囪噴口
-  hydrothermalChimney = new HydrothermalChimney(width * 0.76, height * 0.86);
-
-  // 初始化擬真蘚苔群落 (附著於火山玄武岩裂隙)
-  mossColony = new RealisticLuminescentMoss(width * 0.76, height * 0.86);
-
-  // 初始化卵囊 (置於背風側玄武岩凹穴)
-  eggNest = new RealisticFishEgg(width * 0.88, height * 0.84);
-
-  // 初始化深海電感銀鮫
-  electricFish = new RealisticChimaeraFish(width * 0.32, height * 0.45);
-
-  // 初始化深海微型冰蝦
-  for (let i = 0; i < 16; i++) {
-    shrimps.push(new RealisticShrimp(random(width * 0.45, width * 0.95), random(height * 0.4, height * 0.88)));
-  }
-
-  // 初始化深海有機雪粒子
-  for (let i = 0; i < 65; i++) {
-    marineSnow.push(new RealisticMarineSnow());
-  }
+function getSeabedHeight(x, z) {
+  const base = -3.15;
+  const ridge1 = Math.sin(x * 0.36 + z * 0.22) * 0.35;
+  const ridge2 = Math.cos(x * 0.78 - z * 0.54) * 0.16;
+  const canyon = Math.pow(Math.min(1, Math.abs(x + 0.6) / 11.0), 1.6) * 1.15;
+  // 右側熱液隆起丘
+  const dx = x - 2.35;
+  const dz = z - 0.15;
+  const ventMound = Math.exp(-(dx * dx + dz * dz) / 7.5) * 0.85;
+  // 後壁包圍感
+  const backWall = z < -4.5 ? Math.pow((-4.5 - z) / 6.0, 1.5) * 2.2 : 0;
+  return base + ridge1 + ridge2 + canyon + ventMound + backWall;
 }
 
-function windowResized() {
-  resizeCanvas(windowWidth, windowHeight);
-  if (hydrothermalChimney) hydrothermalChimney.reposition(width * 0.76, height * 0.86);
-  if (mossColony) mossColony.reposition(width * 0.76, height * 0.86);
-  if (eggNest) eggNest.reposition(width * 0.88, height * 0.84);
+function getIceCeilingHeight(x, z) {
+  const stalactite =
+    Math.sin(x * 0.85) * Math.cos(z * 0.75) * 0.28 +
+    Math.sin(x * 1.9 + z * 1.4) * 0.12;
+  return 2.85 + stalactite;
 }
 
-// -----------------------------------------------------------------------------
-// 主繪圖迴圈
-// -----------------------------------------------------------------------------
-function draw() {
-  if (appState === 'PROLOGUE') {
-    cosmicPrologue.update();
-    cosmicPrologue.display();
-  } else {
-    if (worldMode === 'SUBTERRANEAN') {
-      drawSubterraneanEnvironment();
-    } else {
-      drawSurfaceAuroraEnvironment();
+function createSoftGlowTexture() {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  grad.addColorStop(0.28, 'rgba(255, 255, 255, 0.7)');
+  grad.addColorStop(0.65, 'rgba(255, 255, 255, 0.18)');
+  grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  return new THREE.CanvasTexture(canvas);
+}
+
+// 程式化玄武岩裂紋與礦物顆粒凹凸貼圖 (增加海底真實岩石質感)
+function createBasaltBumpTexture() {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#606060';
+  ctx.fillRect(0, 0, size, size);
+
+  for (let i = 0; i < 3200; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const r = Math.random() * 3.5 + 0.6;
+    const v = Math.floor(Math.random() * 140 + 40);
+    ctx.fillStyle = `rgba(${v},${v},${v},0.35)`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // 細微岩層裂隙
+  ctx.strokeStyle = 'rgba(20,20,20,0.55)';
+  for (let k = 0; k < 45; k++) {
+    ctx.lineWidth = Math.random() * 1.6 + 0.4;
+    ctx.beginPath();
+    let x = Math.random() * size;
+    let y = Math.random() * size;
+    ctx.moveTo(x, y);
+    for (let s = 0; s < 5; s++) {
+      x += (Math.random() - 0.5) * 32;
+      y += (Math.random() - 0.5) * 32;
+      ctx.lineTo(x, y);
     }
-
-    // 若開啟生物鏈能量流：以純淨無方框之流動光子線條呈現
-    if (showFoodChain && worldMode === 'SUBTERRANEAN') {
-      foodChainVisualizer.display(hydrothermalChimney, mossColony, shrimps, electricFish);
-    }
+    ctx.stroke();
   }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 6);
+  return tex;
+}
 
-  updateAudioSynthesis();
+// 程式化生物組織與角質紋理貼圖
+function createOrganicBumpTexture() {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, size, size);
+  for (let y = 0; y < size; y += 3) {
+    const v = 110 + Math.floor(Math.sin(y * 0.35) * 30);
+    ctx.fillStyle = `rgba(${v},${v},${v},0.45)`;
+    ctx.fillRect(0, y, size, 1.5);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+// 柔和電場波紋圓環貼圖 (取代生硬幾何線框環)
+function createElectricRingTexture() {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const cx = size / 2;
+  const grad = ctx.createRadialGradient(cx, cx, size * 0.12, cx, cx, size * 0.49);
+  grad.addColorStop(0.0, 'rgba(255,255,255,0)');
+  grad.addColorStop(0.55, 'rgba(255,255,255,0.08)');
+  grad.addColorStop(0.78, 'rgba(255,255,255,0.92)');
+  grad.addColorStop(0.88, 'rgba(255,255,255,0.35)');
+  grad.addColorStop(1.0, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  return new THREE.CanvasTexture(canvas);
 }
 
 // -----------------------------------------------------------------------------
-// 地底暗河：擬真深海地質、生物機能與生態食物鏈動態
+// 初始化 Three.js 雙層生態場景
 // -----------------------------------------------------------------------------
-function drawSubterraneanEnvironment() {
-  // 1. 光學深度漸層與暗河深水渾濁度
-  drawAbyssalAtmosphere();
+function initScene() {
+  const container = document.getElementById('canvas-container');
+  clock = new THREE.Clock();
+  glowTexture = createSoftGlowTexture();
+  basaltBumpTex = createBasaltBumpTexture();
+  organicBumpTex = createOrganicBumpTexture();
+  ringGlowTex = createElectricRingTexture();
 
-  // 2. 萬年冰蓋下緣 (保溫毯：折射冰指與天然晶體深藍)
-  drawCrystallineIceCeiling();
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x03060b);
+  abyssalFog = new THREE.FogExp2(0x040912, 0.038);
+  scene.fog = abyssalFog;
 
-  // 3. 遠景深海有機雪 (背景層)
-  for (let i = 0; i < 30; i++) {
-    marineSnow[i].update(electricFish.headPos);
-    marineSnow[i].display();
+  camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 160);
+  camera.position.set(0, 1.35, 11.4);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.24;
+  container.appendChild(renderer.domElement);
+
+  controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.055;
+  controls.minDistance = 4.2;
+  controls.maxDistance = 24;
+  controls.maxPolarAngle = Math.PI * 0.85;
+  controls.minPolarAngle = Math.PI * 0.08;
+  controls.target.set(0.4, 0.3, 0);
+  controls.addEventListener('start', () => {
+    camTransition.active = false;
+  });
+
+  // 1. 戲劇化深海與極光多層光照
+  const hemiLight = new THREE.HemisphereLight(0x3a76a8, 0x160a0d, 0.92);
+  scene.add(hemiLight);
+
+  iceCapLight = new THREE.PointLight(0x88d8f5, 2.3, 18);
+  iceCapLight.position.set(-1.5, 2.4, 2.0);
+  scene.add(iceCapLight);
+
+  const deepWaterFill = new THREE.PointLight(0x1f628a, 1.6, 16);
+  deepWaterFill.position.set(-3.5, -0.5, 2.5);
+  scene.add(deepWaterFill);
+
+  const mossLight = new THREE.PointLight(0xc838ff, 5.2, 15);
+  mossLight.position.set(2.3, -1.5, 0.6);
+  scene.add(mossLight);
+
+  // 電感魚放電瞬間照亮整片海底岩石的閃電光源
+  electricFlashLight = new THREE.PointLight(0x7beeff, 0, 15);
+  scene.add(electricFlashLight);
+
+  // 2. 地質層：下方深海玄武岩峽谷 + 水下光束 + 中層萬年冰蓋 + 上方 -200°C 極光夜空
+  buildBasaltSeabed();
+  buildAbyssalWaterFeel();
+  buildGlacialIceCap();
+  buildSurfaceAuroraSky();
+
+  // 3. 熱液黑煙囪系統
+  hydrothermalSystem = new HydrothermalSystem();
+  scene.add(hydrothermalSystem.group);
+
+  // 4. 發光苔有機菌絲群落
+  mossColony = new LuminescentMoss3D(2.35, 0.15);
+  scene.add(mossColony.group);
+
+  // 5. 電感魚螺旋角質卵鞘
+  eggNest = new ChimaeraEgg3D(4.45, 1.45);
+  scene.add(eggNest.group);
+
+  // 6. 透明膠質無眼電感魚
+  electricFish = new GalvanicChimaera3D(-1.8, -0.3, 0.4);
+  scene.add(electricFish.group);
+
+  // 7. 微型冰蝦群落
+  for (let i = 0; i < 20; i++) {
+    shrimps.push(
+      new MicroShrimp3D(
+        THREE.MathUtils.randFloat(0.2, 4.6),
+        THREE.MathUtils.randFloat(-2.1, 0.6),
+        THREE.MathUtils.randFloat(-2.2, 2.5)
+      )
+    );
   }
 
-  // 4. 【熱能源 ➔ 發光苔】：地質級火山玄武岩黑煙囪噴出熱液金屬離子
-  hydrothermalChimney.update(ventTemp);
-  hydrothermalChimney.display();
+  // 8. 3D 深海有機碎屑雪
+  marineSnow = new MarineSnow3D(340);
+  scene.add(marineSnow.points);
 
-  // 5. 【生產者機能】：發光苔溫差發電微電流、長柄孢蒴呼吸性紫光洩壓、釋放發光孢子
-  mossColony.update(ventTemp, ambientTemp);
-  mossColony.display();
+  // 9. 3D 食物鏈能量光流可視化
+  foodChain3D = new FoodChainVisualizer3D();
+  scene.add(foodChain3D.group);
 
-  // 6. 【代際守護目標】：電感魚幾何硬壁卵囊 (內部金藍胚胎心跳搏動)
-  eggNest.update();
-  eggNest.display();
+  // 10. 3D 起源序幕場景
+  prologue3D = new CosmicPrologue3D();
 
-  // 7. 【生產者 ➔ 初級消費者】：微型冰蝦成群啃食發光孢子、腹腔發光、散發肌肉生物微電場波紋
-  for (let i = shrimps.length - 1; i >= 0; i--) {
-    let s = shrimps[i];
-    s.update(electricFish.headPos, mossColony.pos);
-    s.display();
-
-    // 檢查被電感魚電擊捕食
-    if (s.consumed) {
-      createPredationBurst(s.pos.x, s.pos.y);
-      shrimps.splice(i, 1);
-      if (shrimps.length < 8) {
-        shrimps.push(new RealisticShrimp(random(width * 0.5, width * 0.95), random(height * 0.45, height * 0.85)));
-      }
-    }
-  }
-
-  // 8. 苔蘚釋放之微光有機孢子雲
-  for (let i = sporeClouds.length - 1; i >= 0; i--) {
-    let sp = sporeClouds[i];
-    sp.update();
-    sp.display();
-    if (sp.dead) sporeClouds.splice(i, 1);
-  }
-
-  // 9. 生物鏈能量微粒 (孢子 ➔ 冰蝦 ➔ 電感魚)
-  for (let i = nutrientSparks.length - 1; i >= 0; i--) {
-    let n = nutrientSparks[i];
-    n.update();
-    n.display();
-    if (n.dead) nutrientSparks.splice(i, 1);
-  }
-
-  // 10. 生物放電電震波與閃電弧
-  for (let i = shockwaves.length - 1; i >= 0; i--) {
-    shockwaves[i].update();
-    shockwaves[i].display();
-    if (shockwaves[i].dead) shockwaves.splice(i, 1);
-  }
-  for (let i = electricLightning.length - 1; i >= 0; i--) {
-    electricLightning[i].update();
-    electricLightning[i].display();
-    if (electricLightning[i].dead) electricLightning.splice(i, 1);
-  }
-
-  // 11. 【初級消費者 ➔ 頂級捕食者】：全盲電感魚以羅倫氏觸鬚三維電場探測、突刺放電捕食、側線吸收能量波
-  electricFish.sense(shrimps, mossColony, eggNest, mouseX, mouseY);
-  electricFish.update();
-  electricFish.display();
-
-  // 12. 前景深海雪 (近景水流推擠擾動，下沉回歸玄武岩裂隙達成 100% 閉環)
-  for (let i = 30; i < marineSnow.length; i++) {
-    marineSnow[i].update(electricFish.headPos);
-    marineSnow[i].display();
-  }
+  // 事件綁定
+  window.addEventListener('resize', onWindowResize);
+  renderer.domElement.addEventListener('pointerdown', onPointerDown);
+  renderer.domElement.addEventListener('pointerup', onPointerUp);
 }
 
-// 捕食能量爆發微光
-function createPredationBurst(x, y) {
-  for (let i = 0; i < 9; i++) {
-    nutrientSparks.push(new NutrientSpark(x, y, random(-2.5, 2.5), random(-2.5, 2.5), color(255, 215, 110)));
-  }
-  electricLightning.push(new RealisticLightning(x - 12, y - 12, x + 12, y + 12));
-}
-
-// -----------------------------------------------------------------------------
-// 地表極光白晝環境
-// -----------------------------------------------------------------------------
-function drawSurfaceAuroraEnvironment() {
-  background(2, 4, 10);
-
-  noStroke();
-  for (let s of surfaceStars) {
-    let a = s.alpha + sin(frameCount * s.twinkle) * 40;
-    fill(215, 235, 255, a);
-    ellipse(s.x, s.y, s.r, s.r);
-  }
-
-  // 極光白晝光幔
-  push();
-  blendMode(ADD);
-  let time = frameCount * 0.007;
-  let auroraTints = [
-    color(45, 245, 150, 22),
-    color(165, 60, 255, 26),
-    color(70, 210, 255, 20)
+// 深海冰下透光水柱 (丁達爾效應) — 立刻帶來置身深海的沉浸感
+function buildAbyssalWaterFeel() {
+  const shaftSpecs = [
+    { x: -3.2, z: -1.4, rTop: 0.35, rBot: 1.5, h: 5.8, rotZ: 0.14 },
+    { x: -0.6, z: -2.2, rTop: 0.45, rBot: 1.9, h: 6.0, rotZ: 0.08 },
+    { x: 1.8, z: -1.8, rTop: 0.3, rBot: 1.4, h: 5.8, rotZ: -0.06 },
+    { x: -4.8, z: 0.8, rTop: 0.28, rBot: 1.2, h: 5.6, rotZ: 0.16 }
   ];
-  for (let l = 0; l < 3; l++) {
-    fill(auroraTints[l]);
-    beginShape();
-    vertex(0, height * 0.72);
-    for (let x = 0; x <= width; x += 45) {
-      let ny = height * 0.2 + sin(x * 0.003 + time * 1.6 + l * 2.2) * 50 + noise(x * 0.006, time) * 65;
-      curveVertex(x, ny);
-    }
-    vertex(width, height * 0.72);
-    endShape(CLOSE);
-  }
-  blendMode(BLEND);
-  pop();
 
-  // 地表固態氮冰原 (-200°C 絕境死區)
-  push();
-  noStroke();
-  fill(12, 24, 42);
-  beginShape();
-  vertex(0, height);
-  for (let x = 0; x <= width; x += 40) {
-    let y = height * 0.7 + noise(x * 0.012) * 40;
-    vertex(x, y);
-  }
-  vertex(width, height);
-  endShape(CLOSE);
-
-  for (let ix = 35; ix < width; ix += 55) {
-    let h = map(noise(ix * 0.035), 0, 1, 20, 65);
-    fill(130, 190, 230, 130);
-    triangle(ix - 12, height * 0.72, ix + 12, height * 0.72, ix, height * 0.72 - h);
-  }
-  pop();
+  shaftSpecs.forEach((s, idx) => {
+    const geo = new THREE.CylinderGeometry(s.rTop, s.rBot, s.h, 20, 1, true);
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x62bfe6,
+      transparent: true,
+      opacity: 0.036,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(s.x, 0.1, s.z);
+    mesh.rotation.z = s.rotZ;
+    scene.add(mesh);
+    waterShafts.push({ mesh, baseX: s.x, phase: idx * 1.4 });
+  });
 }
 
-// -----------------------------------------------------------------------------
-// 光學水體氛圍 (Abyssal Atmosphere & Lighting)
-// -----------------------------------------------------------------------------
-function drawAbyssalAtmosphere() {
-  noStroke();
-  let grad = drawingContext.createLinearGradient(0, 0, 0, height);
-  grad.addColorStop(0, '#020b16');
-  grad.addColorStop(0.45, '#01060d');
-  grad.addColorStop(0.82, '#080509');
-  grad.addColorStop(1, '#110709');
-  drawingContext.fillStyle = grad;
-  drawingContext.fillRect(0, 0, width, height);
+function buildBasaltSeabed() {
+  const geo = new THREE.PlaneGeometry(36, 36, 110, 110);
+  geo.rotateX(-Math.PI / 2);
 
-  // 熱液湧泉漫射柔光
-  push();
-  blendMode(ADD);
-  let ventX = width * 0.76;
-  let ventY = height * 0.86;
-  let radGrad = drawingContext.createRadialGradient(ventX, ventY, 10, ventX, ventY - 120, 380);
-  let heatIntensity = map(ventTemp, 100, 300, 0.18, 0.45);
-  radGrad.addColorStop(0, `rgba(255, 120, 40, ${heatIntensity})`);
-  radGrad.addColorStop(0.4, 'rgba(180, 50, 70, 0.08)');
-  radGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  drawingContext.fillStyle = radGrad;
-  drawingContext.fillRect(0, 0, width, height);
-  blendMode(BLEND);
-  pop();
-}
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
 
-function drawCrystallineIceCeiling() {
-  push();
-  let ceilH = 85;
-  let iceGrad = drawingContext.createLinearGradient(0, 0, 0, ceilH);
-  iceGrad.addColorStop(0, 'rgba(160, 225, 255, 0.85)');
-  iceGrad.addColorStop(0.4, 'rgba(80, 170, 220, 0.4)');
-  iceGrad.addColorStop(1, 'rgba(10, 40, 70, 0)');
-  drawingContext.fillStyle = iceGrad;
-  drawingContext.fillRect(0, 0, width, ceilH);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    // 加上細碎火山岩崎嶇起伏
+    const crag = Math.sin(x * 2.6 + z * 1.9) * 0.055 + Math.cos(x * 4.2 - z * 3.8) * 0.025;
+    const y = getSeabedHeight(x, z) + crag;
+    pos.setY(i, y);
 
-  // 懸垂冰指
-  noStroke();
-  for (let x = 25; x < width; x += 65) {
-    let h = map(noise(x * 0.025), 0, 1, 20, 75);
-    fill(90, 180, 230, 60);
-    triangle(x - 14, 0, x + 14, 0, x, h);
-    fill(230, 250, 255, 120);
-    triangle(x - 3, 0, x + 3, 0, x, h * 0.8);
-  }
-  pop();
-}
-
-// =============================================================================
-// 史詩起源序幕管理器 (Cosmic Prologue Manager - 純淨無幾何方框)
-// =============================================================================
-class CosmicPrologueManager {
-  constructor() {
-    this.phase = 0;
-    this.timer = 0;
-    this.earthTraj = [];
+    // 靠近熱液區帶有玄武岩礦物銅赭色，遠處為深海玄武青黑
+    const distVent = Math.hypot(x - 2.35, z - 0.15);
+    const heat = Math.exp(-(distVent * distVent) / 10.5);
+    const ripple = Math.sin(x * 1.1 + z * 0.9) * 0.5 + 0.5;
+    const r = THREE.MathUtils.lerp(0.09, 0.28, heat) + ripple * 0.03;
+    const g = THREE.MathUtils.lerp(0.15, 0.16, heat) + ripple * 0.035;
+    const b = THREE.MathUtils.lerp(0.22, 0.14, heat) + ripple * 0.04;
+    colors[i * 3] = r;
+    colors[i * 3 + 1] = g;
+    colors[i * 3 + 2] = b;
   }
 
-  reset() {
-    this.phase = 0;
-    this.timer = 0;
-    this.earthTraj = [];
-  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
 
-  update() {
-    this.timer++;
-    if (this.phase === 0 && this.timer > 260) {
-      this.phase = 1;
-      this.timer = 0;
-    } else if (this.phase === 1 && this.timer > 320) {
-      this.phase = 2;
-      this.timer = 0;
-    } else if (this.phase === 2 && this.timer > 300) {
-      this.phase = 3;
-      this.timer = 0;
-    } else if (this.phase === 3 && this.timer > 340) {
-      this.finishPrologue();
-    }
-  }
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    bumpMap: basaltBumpTex,
+    bumpScale: 0.16,
+    roughness: 0.88,
+    metalness: 0.15
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  scene.add(mesh);
 
-  finishPrologue() {
-    appState = 'SIMULATION';
-    worldMode = 'SUBTERRANEAN';
-    initAudio();
-  }
+  // 主地熱裂隙＋分岐熔礦細脈 (真實火山海底岩縫)
+  const fissurePaths = [
+    [
+      new THREE.Vector3(2.35, getSeabedHeight(2.35, 0.15) + 0.05, 0.15),
+      new THREE.Vector3(1.1, getSeabedHeight(1.1, 0.6) + 0.04, 0.6),
+      new THREE.Vector3(-0.4, getSeabedHeight(-0.4, 0.95) + 0.04, 0.95),
+      new THREE.Vector3(-2.1, getSeabedHeight(-2.1, 0.3) + 0.04, 0.3)
+    ],
+    [
+      new THREE.Vector3(1.55, getSeabedHeight(1.55, -0.65) + 0.04, -0.65),
+      new THREE.Vector3(0.4, getSeabedHeight(0.4, -1.2) + 0.04, -1.2),
+      new THREE.Vector3(-1.3, getSeabedHeight(-1.3, -1.8) + 0.04, -1.8)
+    ]
+  ];
+  fissurePaths.forEach((pts, idx) => {
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const fGeo = new THREE.TubeGeometry(curve, 36, idx === 0 ? 0.042 : 0.024, 6, false);
+    const fMat = new THREE.MeshBasicMaterial({
+      color: 0xe66d28,
+      transparent: true,
+      opacity: idx === 0 ? 0.72 : 0.5,
+      blending: THREE.AdditiveBlending
+    });
+    scene.add(new THREE.Mesh(fGeo, fMat));
+  });
 
-  display() {
-    background(2, 4, 10);
+  // 崎嶇玄武岩礁群＋散落火山碎石 (打造真實海底地貌)
+  const rockMat = new THREE.MeshStandardMaterial({
+    color: 0x141720,
+    bumpMap: basaltBumpTex,
+    bumpScale: 0.12,
+    roughness: 0.92,
+    metalness: 0.12,
+    flatShading: true
+  });
 
-    noStroke();
-    for (let s of surfaceStars) {
-      fill(220, 240, 255, s.alpha * 0.8);
-      ellipse(s.x, s.y, s.r, s.r);
-    }
-
-    if (this.phase === 0) {
-      this.drawPhase0_SolarPeace();
-    } else if (this.phase === 1) {
-      this.drawPhase1_IntruderCataclysm();
-    } else if (this.phase === 2) {
-      this.drawPhase2_RoguePlanetFreezing();
-    } else if (this.phase === 3) {
-      this.drawPhase3_ThermalRefugeDescent();
-    }
-
-    // 頂部極簡無邊框跳過提示
-    this.drawPrologueHUD();
-  }
-
-  drawPhase0_SolarPeace() {
-    let cx = width * 0.35;
-    let cy = height * 0.5;
-
-    push();
-    blendMode(ADD);
-    let sunGlow = drawingContext.createRadialGradient(cx, cy, 20, cx, cy, 140);
-    sunGlow.addColorStop(0, 'rgba(255, 240, 180, 1)');
-    sunGlow.addColorStop(0.3, 'rgba(255, 140, 40, 0.8)');
-    sunGlow.addColorStop(1, 'rgba(255, 50, 0, 0)');
-    drawingContext.fillStyle = sunGlow;
-    ellipse(cx, cy, 280, 280);
-    blendMode(BLEND);
-    fill(255, 230, 120);
-    ellipse(cx, cy, 70, 70);
-    pop();
-
-    noFill();
-    stroke(80, 140, 200, 50);
-    strokeWeight(1);
-    let orbitR = min(width, height) * 0.32;
-    ellipse(cx, cy, orbitR * 2, orbitR * 1.4);
-
-    let orbitAng = this.timer * 0.015;
-    let ex = cx + cos(orbitAng) * orbitR;
-    let ey = cy + sin(orbitAng) * (orbitR * 0.7);
-    this.drawRealisticEarth(ex, ey, 24, false);
-
-    this.drawPureCaption(
-      "【原初紀元 ‧ 太陽系的和平】",
-      "數十億年間，地球在太陽溫暖的光照下繞行，水波浩蕩、大氣繁茂，孕育著繁盛生命。"
-    );
-  }
-
-  drawPhase1_IntruderCataclysm() {
-    let cx = width * 0.35;
-    let cy = height * 0.5;
-    let orbitR = min(width, height) * 0.32;
-
-    push();
-    blendMode(ADD);
-    fill(255, 120, 30, 120);
-    ellipse(cx, cy, 180, 180);
-    fill(255, 210, 100);
-    ellipse(cx, cy, 55, 55);
-    blendMode(BLEND);
-    pop();
-
-    let progress = min(1.0, this.timer / 240);
-    let ix = lerp(width * 1.1, width * 0.25, progress);
-    let iy = lerp(-100, height * 1.05, progress);
-
-    // 外來入侵巨行星引力透鏡光環
-    push();
-    blendMode(ADD);
-    stroke(190, 80, 255, 90);
-    strokeWeight(2.5);
-    noFill();
-    for (let r = 80; r < 240; r += 45) {
-      ellipse(ix, iy, r * 2.2, r * 1.3);
-    }
-    let intGrad = drawingContext.createRadialGradient(ix - 25, iy - 25, 10, ix, iy, 95);
-    intGrad.addColorStop(0, '#552277');
-    intGrad.addColorStop(0.6, '#230c33');
-    intGrad.addColorStop(1, '#0c0214');
-    drawingContext.fillStyle = intGrad;
-    noStroke();
-    ellipse(ix, iy, 190, 190);
-    blendMode(BLEND);
-    pop();
-
-    // 地球彈射軌跡
-    let slingProgress = max(0, (this.timer - 60) / 240);
-    let ex, ey;
-    if (slingProgress === 0) {
-      ex = cx + cos(this.timer * 0.02) * orbitR;
-      ey = cy + sin(this.timer * 0.02) * (orbitR * 0.7);
-    } else {
-      let startX = cx + orbitR * 0.8;
-      let startY = cy + orbitR * 0.3;
-      ex = startX + slingProgress * (width * 0.65);
-      ey = startY - sin(slingProgress * PI * 0.5) * (height * 0.45);
-      this.earthTraj.push({ x: ex, y: ey });
-    }
-
-    stroke(100, 200, 255, 80);
-    strokeWeight(1.5);
-    noFill();
-    beginShape();
-    for (let p of this.earthTraj) curveVertex(p.x, p.y);
-    endShape();
-
-    this.drawRealisticEarth(ex, ey, 22, false);
-
-    this.drawPureCaption(
-      "【星系浩劫 ‧ 引力彈射】",
-      "外來巨型天體闖入太陽系！其恐怖的引力破壞了天體平衡，如彈弓般將地球無情彈出軌道，拋向深邃星際虛空……"
-    );
-  }
-
-  drawPhase2_RoguePlanetFreezing() {
-    let ex = width * 0.5;
-    let ey = height * 0.45;
-    let r = 110;
-
-    let sunX = width * 0.12;
-    let sunY = height * 0.22;
-    fill(255, 240, 200, 200);
-    ellipse(sunX, sunY, 4, 4);
-    noFill();
-    stroke(255, 230, 180, 50);
-    ellipse(sunX, sunY, 14, 14);
-
-    let freezeRatio = min(1.0, this.timer / 180);
-    this.drawRealisticEarth(ex, ey, r, true, freezeRatio);
-
-    push();
-    blendMode(ADD);
-    for (let i = 0; i < 35; i++) {
-      let nx = ex + sin(i * 3.5 + frameCount * 0.05) * (r * 1.3);
-      let ny = ey + cos(i * 2.1 + frameCount * 0.04) * (r * 1.3);
-      fill(180, 230, 255, 140);
-      noStroke();
-      ellipse(nx, ny, 2.5, 2.5);
-    }
-    blendMode(BLEND);
-    pop();
-
-    this.drawPureCaption(
-      "【大冰封 ‧ 流浪行星誕生】",
-      "失去太陽，地表溫度驟降至 -200°C。大氣凝華為數百公尺厚氮冰霜層，海洋凝結成數公里厚萬年冰蓋，陷入永夜死寂。"
-    );
-  }
-
-  drawPhase3_ThermalRefugeDescent() {
-    let progress = min(1.0, this.timer / 260);
-
-    push();
-    let scrollY = progress * height * 0.85;
-    translate(0, -scrollY);
-
-    drawSurfaceAuroraEnvironment();
-
-    let iceTop = height * 0.72;
-    let iceH = height * 1.1;
-    let iceGrad = drawingContext.createLinearGradient(0, iceTop, 0, iceTop + iceH);
-    iceGrad.addColorStop(0, '#1a3554');
-    iceGrad.addColorStop(0.5, '#071828');
-    iceGrad.addColorStop(1, '#05121f');
-    drawingContext.fillStyle = iceGrad;
-    rect(0, iceTop, width, iceH);
-
-    stroke(130, 215, 255, 80);
-    strokeWeight(1.2);
-    for (let y = iceTop + 80; y < iceTop + iceH - 80; y += 70) {
-      line(width * 0.2, y, width * 0.8, y + 25);
-    }
-
-    push();
-    translate(0, iceTop + iceH - 80);
-    drawSubterraneanEnvironment();
-    pop();
-
-    pop();
-
-    this.drawPureCaption(
-      "【生命奇蹟 ‧ 冰下熱力避難所】",
-      "萬年冰蓋阻絕極寒，鎖住地核衰變熱能！在 2°C~4°C 冰下暗河中，演化出以地熱溫差為起點的完全閉環極限生物鏈。"
-    );
-  }
-
-  drawRealisticEarth(x, y, radius, isFreezing, freezeRatio = 0) {
-    push();
-    translate(x, y);
-
-    blendMode(ADD);
-    let atmosGrad = drawingContext.createRadialGradient(0, 0, radius * 0.8, 0, 0, radius * 1.25);
-    atmosGrad.addColorStop(0, 'rgba(80, 180, 255, 0.4)');
-    atmosGrad.addColorStop(1, 'rgba(30, 120, 220, 0)');
-    drawingContext.fillStyle = atmosGrad;
-    noStroke();
-    ellipse(0, 0, radius * 2.5, radius * 2.5);
-    blendMode(BLEND);
-
-    let earthGrad = drawingContext.createRadialGradient(-radius * 0.3, -radius * 0.3, radius * 0.1, 0, 0, radius);
-    if (!isFreezing) {
-      earthGrad.addColorStop(0, '#2b82c9');
-      earthGrad.addColorStop(0.6, '#0f4880');
-      earthGrad.addColorStop(1, '#051d38');
-    } else {
-      earthGrad.addColorStop(0, lerpColor(color('#2b82c9'), color('#d8f2ff'), freezeRatio).toString('#rrggbbaa'));
-      earthGrad.addColorStop(0.6, lerpColor(color('#0f4880'), color('#7ab2d6'), freezeRatio).toString('#rrggbbaa'));
-      earthGrad.addColorStop(1, lerpColor(color('#051d38'), color('#1c3852'), freezeRatio).toString('#rrggbbaa'));
-    }
-    drawingContext.fillStyle = earthGrad;
-    ellipse(0, 0, radius * 2, radius * 2);
-
-    fill(isFreezing ? lerpColor(color(45, 110, 65, 160), color(220, 240, 255, 230), freezeRatio) : color(45, 110, 65, 160));
-    noStroke();
-    ellipse(-radius * 0.25, -radius * 0.15, radius * 0.65, radius * 0.55);
-    ellipse(radius * 0.35, radius * 0.2, radius * 0.5, radius * 0.7);
-
-    fill(255, 255, 255, isFreezing ? map(freezeRatio, 0, 1, 140, 220) : 140);
-    ellipse(-radius * 0.1, radius * 0.25, radius * 0.8, radius * 0.22);
-    ellipse(radius * 0.2, -radius * 0.3, radius * 0.6, radius * 0.18);
-
-    pop();
-  }
-
-  // 純淨自然字幕（無任何生硬幾何線條或矩形邊框，只有柔和深色暗角光暈）
-  drawPureCaption(title, desc) {
-    push();
-    let by = height - 55;
-
-    // 柔和暗光背景 (無任何方框)
-    drawingContext.save();
-    let capGrad = drawingContext.createRadialGradient(width * 0.5, by, 30, width * 0.5, by, width * 0.45);
-    capGrad.addColorStop(0, 'rgba(2, 6, 14, 0.85)');
-    capGrad.addColorStop(1, 'rgba(2, 6, 14, 0)');
-    drawingContext.fillStyle = capGrad;
-    rect(0, height - 110, width, 110);
-    drawingContext.restore();
-
-    textAlign(CENTER, CENTER);
-    textFont("-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif");
-    fill(130, 225, 255);
-    textSize(14);
-    textStyle(BOLD);
-    text(title, width * 0.5, by - 14);
-
-    fill(210, 235, 255, 230);
-    textSize(12);
-    textStyle(NORMAL);
-    text(desc, width * 0.5, by + 12);
-    pop();
-  }
-
-  drawPrologueHUD() {
-    push();
-    fill(140, 205, 245, 180);
-    textSize(11);
-    textAlign(RIGHT, TOP);
-    textFont("SF Mono", "monospace");
-    text("[按空白鍵 Space 或點擊] 跳過序幕 進入生態", width - 20, 18);
-    pop();
+  // 散落於河床上的中小型火山岩塊與礦物礫石
+  for (let i = 0; i < 24; i++) {
+    const rx = THREE.MathUtils.randFloat(-7.5, 7.5);
+    const rz = THREE.MathUtils.randFloat(-5.5, 4.5);
+    const sz = THREE.MathUtils.randFloat(0.14, 0.48);
+    const bGeo = new THREE.DodecahedronGeometry(sz, 0);
+    const bMesh = new THREE.Mesh(bGeo, rockMat);
+    bMesh.position.set(rx, getSeabedHeight(rx, rz) + sz * 0.28, rz);
+    bMesh.scale.set(1.2, 0.65, 1.0);
+    bMesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+    scene.add(bMesh);
   }
 }
 
-// =============================================================================
-// 純淨生物鏈能量流可視化器 (Pure Food Chain Visualizer - 零幾何方框，純光流微粒)
-// =============================================================================
-class PureFoodChainVisualizer {
-  constructor() {
-    this.pulseTime = 0;
+function buildGlacialIceCap() {
+  // 1. 下緣萬年冰蓋保溫毯 (半透明晶體冰蓋與垂吊冰柱)
+  const iceGeo = new THREE.PlaneGeometry(38, 38, 64, 64);
+  iceGeo.rotateX(Math.PI / 2); // 朝下
+  const pos = iceGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    pos.setY(i, getIceCeilingHeight(x, z));
+  }
+  iceGeo.computeVertexNormals();
+
+  const iceMat = new THREE.MeshPhysicalMaterial({
+    color: 0x7bc6e6,
+    emissive: 0x102e42,
+    emissiveIntensity: 0.45,
+    roughness: 0.18,
+    metalness: 0.05,
+    clearcoat: 0.9,
+    transparent: true,
+    opacity: 0.56,
+    side: THREE.DoubleSide
+  });
+  scene.add(new THREE.Mesh(iceGeo, iceMat));
+
+  // 垂吊折射冰錐 (Stalactites)
+  const icicleMat = new THREE.MeshPhysicalMaterial({
+    color: 0xaee6fa,
+    emissive: 0x1a4866,
+    emissiveIntensity: 0.35,
+    roughness: 0.12,
+    transparent: true,
+    opacity: 0.52
+  });
+  for (let i = 0; i < 42; i++) {
+    const ix = THREE.MathUtils.randFloat(-12, 12);
+    const iz = THREE.MathUtils.randFloat(-10, 6);
+    const h = THREE.MathUtils.randFloat(0.45, 1.45);
+    const r = THREE.MathUtils.randFloat(0.06, 0.22);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), icicleMat);
+    const ceilY = getIceCeilingHeight(ix, iz);
+    cone.position.set(ix, ceilY - h * 0.45, iz);
+    cone.rotation.x = Math.PI;
+    scene.add(cone);
   }
 
-  display(ventObj, mossObj, shrimpList, fishObj) {
-    this.pulseTime += 0.04;
-    push();
-    blendMode(ADD);
+  // 2. 上層地表：-200°C 氮冰原表面 (與下緣之間形成厚實冰蓋層)
+  const surfGeo = new THREE.PlaneGeometry(42, 42, 64, 64);
+  surfGeo.rotateX(-Math.PI / 2);
+  const sPos = surfGeo.attributes.position;
+  for (let i = 0; i < sPos.count; i++) {
+    const x = sPos.getX(i);
+    const z = sPos.getZ(i);
+    const drift = Math.sin(x * 0.42) * Math.cos(z * 0.35) * 0.22 + Math.sin(x * 1.1 - z) * 0.08;
+    sPos.setY(i, 3.75 + drift);
+  }
+  surfGeo.computeVertexNormals();
 
-    let ventPos = createVector(ventObj.pos.x, ventObj.pos.y);
-    let mossPos = createVector(mossObj.pos.x, mossObj.pos.y - 30);
-    let fishHead = fishObj.headPos;
+  const surfMat = new THREE.MeshStandardMaterial({
+    color: 0x9cbdd4,
+    emissive: 0x122638,
+    emissiveIntensity: 0.4,
+    roughness: 0.65,
+    metalness: 0.08,
+    transparent: true,
+    opacity: 0.68
+  });
+  scene.add(new THREE.Mesh(surfGeo, surfMat));
 
-    // 1. 【地核熱液 ➔ 發光苔】：溫差電勢熱光束 (無任何方框)
-    this.drawLuminousEnergyArc(ventPos, mossPos, color(255, 140, 40, 120), color(200, 80, 255, 160), 0);
+  // 冰蓋剖面邊緣發光晶線 (讓「天然保溫毯」夾層在雙層視角裡清楚可見)
+  const rimGeo = new THREE.BoxGeometry(36, 0.05, 0.05);
+  const rimMat = new THREE.MeshBasicMaterial({
+    color: 0x8be2ff,
+    transparent: true,
+    opacity: 0.35
+  });
+  const lowerRim = new THREE.Mesh(rimGeo, rimMat);
+  lowerRim.position.set(0, 2.85, 7.5);
+  scene.add(lowerRim);
+}
 
-    // 2. 【發光苔 ➔ 微型冰蝦】：有機發光微粒流向冰蝦群
-    if (shrimpList.length > 0) {
-      for (let i = 0; i < min(4, shrimpList.length); i++) {
-        let sPos = shrimpList[i].pos;
-        this.drawLuminousEnergyArc(mossPos, sPos, color(180, 70, 255, 100), color(60, 230, 210, 140), i * 0.25);
+function buildSurfaceAuroraSky() {
+  // 1. 星空 (地表極夜中的清晰銀河繁星)
+  const starCount = 1100;
+  const starPos = new Float32Array(starCount * 3);
+  const starCol = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i++) {
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(THREE.MathUtils.randFloat(0.05, 1.0)); // 分布於上方天穹
+    const r = THREE.MathUtils.randFloat(38, 65);
+    starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+    starPos[i * 3 + 1] = r * Math.cos(phi) + 4.0;
+    starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+    const tint = Math.random();
+    starCol[i * 3] = tint > 0.7 ? 1.0 : 0.78;
+    starCol[i * 3 + 1] = tint > 0.4 ? 0.9 : 0.85;
+    starCol[i * 3 + 2] = 1.0;
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3));
+  const starMat = new THREE.PointsMaterial({
+    size: 0.24,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.85,
+    map: glowTexture,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+  scene.add(new THREE.Points(starGeo, starMat));
+
+  // 2. 動態 GLSL 極光白晝光幕 (於冰蓋上方飄動，從雙層全覽或地表都能看到)
+  const auroraGeo = new THREE.PlaneGeometry(46, 11, 80, 16);
+  const aPos = auroraGeo.attributes.position;
+  for (let i = 0; i < aPos.count; i++) {
+    const x = aPos.getX(i);
+    const zCurve = Math.sin(x * 0.14) * 4.5 - 12.0;
+    aPos.setZ(i, zCurve);
+  }
+  auroraGeo.computeVertexNormals();
+
+  auroraMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uHeat: { value: 0.35 }
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      uniform float uTime;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        p.z += sin(p.x * 0.25 + uTime * 0.45) * 1.4;
+        p.y += cos(p.x * 0.18 - uTime * 0.3) * 0.4;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }
-    }
+    `,
+    fragmentShader: `
+      varying vec2 vUv;
+      uniform float uTime;
+      uniform float uHeat;
+      void main() {
+        float wave1 = sin(vUv.x * 11.0 + uTime * 0.7) * 0.5 + 0.5;
+        float wave2 = sin(vUv.x * 23.0 - uTime * 1.1) * 0.5 + 0.5;
+        float curtains = pow(wave1 * 0.65 + wave2 * 0.35, 2.0);
+        float verticalFade = smoothstep(0.0, 0.25, vUv.y) * pow(1.0 - vUv.y, 1.6);
+        float edgeFade = smoothstep(0.0, 0.15, vUv.x) * smoothstep(1.0, 0.85, vUv.x);
 
-    // 3. 【微型冰蝦 ➔ 電感魚】：電感鎖定與捕食能量光流
-    if (shrimpList.length > 0) {
-      let targetShrimp = shrimpList[0].pos;
-      this.drawLuminousEnergyArc(targetShrimp, fishHead, color(60, 230, 210, 120), color(100, 240, 255, 180), 0.5);
-    }
+        vec3 emerald = vec3(0.22, 0.92, 0.76);
+        vec3 violet = vec3(0.68, 0.35, 0.96);
+        vec3 col = mix(emerald, violet, smoothstep(0.35, 0.9, vUv.y));
 
-    // 4. 【電感魚 ➔ 玄武岩裂隙】：代謝有機碎屑回歸閉環
-    let bottomFissure = createVector(width * 0.45, height - 15);
-    this.drawLuminousEnergyArc(fishHead, bottomFissure, color(100, 240, 255, 90), color(255, 130, 50, 120), 0.75);
+        float alpha = curtains * verticalFade * edgeFade * (0.55 + uHeat * 0.45);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide
+  });
 
-    blendMode(BLEND);
-    pop();
-  }
+  const aurora1 = new THREE.Mesh(auroraGeo, auroraMat);
+  aurora1.position.set(0, 9.8, 0);
+  scene.add(aurora1);
 
-  drawLuminousEnergyArc(from, to, colA, colB, offset) {
-    let ctrlX = (from.x + to.x) * 0.5;
-    let ctrlY = min(from.y, to.y) - 35;
-
-    // 柔和微光曲線 (無方框)
-    stroke(colA);
-    strokeWeight(1.2);
-    noFill();
-    beginShape();
-    vertex(from.x, from.y);
-    quadraticVertex(ctrlX, ctrlY, to.x, to.y);
-    endShape();
-
-    // 沿著曲線流動之能量光子
-    let count = 3;
-    for (let i = 0; i < count; i++) {
-      let t = (this.pulseTime + offset + i / count) % 1.0;
-      let qx = (1 - t) * (1 - t) * from.x + 2 * (1 - t) * t * ctrlX + t * t * to.x;
-      let qy = (1 - t) * (1 - t) * from.y + 2 * (1 - t) * t * ctrlY + t * t * to.y;
-
-      let pCol = lerpColor(colA, colB, t);
-      fill(pCol);
-      noStroke();
-      ellipse(qx, qy, 4.5, 4.5);
-    }
-  }
-}
-
-// -----------------------------------------------------------------------------
-// 生物鏈能量微粒 (Nutrient Spark)
-// -----------------------------------------------------------------------------
-class NutrientSpark {
-  constructor(x, y, vx, vy, col) {
-    this.pos = createVector(x, y);
-    this.vel = createVector(vx, vy);
-    this.col = col;
-    this.life = random(40, 80);
-    this.maxLife = this.life;
-  }
-
-  update() {
-    this.pos.add(this.vel);
-    this.vel.mult(0.96);
-    this.life--;
-  }
-
-  get dead() { return this.life <= 0; }
-
-  display() {
-    let a = map(this.life, 0, this.maxLife, 0, 255);
-    fill(red(this.col), green(this.col), blue(this.col), a);
-    noStroke();
-    ellipse(this.pos.x, this.pos.y, 3.2, 3.2);
-  }
+  const aurora2 = new THREE.Mesh(auroraGeo, auroraMat);
+  aurora2.position.set(3, 11.2, -5.5);
+  aurora2.rotation.y = 0.22;
+  scene.add(aurora2);
 }
 
 // =============================================================================
-// 地質級玄武岩熱液黑煙囪 (Hydrothermal Chimney & Basalt Seabed)
+// 地熱黑煙囪系統 (HydrothermalSystem)
 // =============================================================================
-class HydrothermalChimney {
-  constructor(x, y) {
-    this.pos = createVector(x, y);
-    this.plumeParticles = [];
-    for (let i = 0; i < 45; i++) {
-      this.plumeParticles.push(new ChimneySmokeParticle(x, y));
+class HydrothermalSystem {
+  constructor() {
+    this.group = new THREE.Group();
+    this.vents = [
+      { x: 2.35, z: 0.15, h: 1.55, rTop: 0.22, rBot: 0.62 },
+      { x: 1.55, z: -0.65, h: 1.05, rTop: 0.15, rBot: 0.42 },
+      { x: 3.15, z: -0.45, h: 0.9, rTop: 0.14, rBot: 0.38 }
+    ];
+    this.mainOrifice = new THREE.Vector3();
+
+    const chimneyMat = new THREE.MeshStandardMaterial({
+      color: 0x1a1216,
+      roughness: 0.95,
+      metalness: 0.18,
+      flatShading: true
+    });
+
+    this.vents.forEach((v, idx) => {
+      const baseY = getSeabedHeight(v.x, v.z);
+      const geo = new THREE.CylinderGeometry(v.rTop, v.rBot, v.h, 9, 4);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        pos.setX(i, pos.getX(i) + THREE.MathUtils.randFloat(-0.04, 0.04));
+        pos.setZ(i, pos.getZ(i) + THREE.MathUtils.randFloat(-0.04, 0.04));
+      }
+      geo.computeVertexNormals();
+
+      const mesh = new THREE.Mesh(geo, chimneyMat);
+      mesh.position.set(v.x, baseY + v.h * 0.45, v.z);
+      this.group.add(mesh);
+
+      const topY = baseY + v.h * 0.92;
+      if (idx === 0) this.mainOrifice.set(v.x, topY, v.z);
+
+      // 噴口熱礦物發光環
+      const glowRing = new THREE.Mesh(
+        new THREE.CircleGeometry(v.rTop * 0.9, 16),
+        new THREE.MeshBasicMaterial({
+          color: 0xff7b29,
+          transparent: true,
+          opacity: 0.85,
+          side: THREE.DoubleSide
+        })
+      );
+      glowRing.rotation.x = -Math.PI / 2;
+      glowRing.position.set(v.x, topY + 0.02, v.z);
+      this.group.add(glowRing);
+
+      // 局部熱泉暖光點光源
+      if (idx < 2) {
+        const light = new THREE.PointLight(0xff7733, idx === 0 ? 3.8 : 1.8, idx === 0 ? 11 : 6);
+        light.position.set(v.x, topY + 0.4, v.z);
+        this.group.add(light);
+        ventLights.push(light);
+      }
+    });
+
+    // 熱液煙羽粒子 (上升的硫化礦物煙塵)
+    this.smokeCount = 130;
+    const sPos = new Float32Array(this.smokeCount * 3);
+    const sCol = new Float32Array(this.smokeCount * 3);
+    this.smokeData = [];
+    for (let i = 0; i < this.smokeCount; i++) {
+      const p = this.resetParticle(i, true);
+      sPos[i * 3] = p.x;
+      sPos[i * 3 + 1] = p.y;
+      sPos[i * 3 + 2] = p.z;
+      sCol[i * 3] = 1.0;
+      sCol[i * 3 + 1] = 0.45;
+      sCol[i * 3 + 2] = 0.2;
     }
+    this.smokeGeo = new THREE.BufferGeometry();
+    this.smokeGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+    this.smokeGeo.setAttribute('color', new THREE.BufferAttribute(sCol, 3));
+
+    const smokeMat = new THREE.PointsMaterial({
+      size: 0.34,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.48,
+      map: glowTexture,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    this.smokePoints = new THREE.Points(this.smokeGeo, smokeMat);
+    this.group.add(this.smokePoints);
   }
 
-  reposition(x, y) {
-    this.pos.set(x, y);
+  resetParticle(idx, init = false) {
+    const v = this.vents[idx % this.vents.length];
+    const baseY = getSeabedHeight(v.x, v.z) + v.h * 0.92;
+    const life = init ? Math.random() : 0;
+    const data = {
+      ox: v.x + THREE.MathUtils.randFloat(-0.08, 0.08),
+      oy: baseY,
+      oz: v.z + THREE.MathUtils.randFloat(-0.08, 0.08),
+      vy: THREE.MathUtils.randFloat(0.018, 0.042),
+      driftX: THREE.MathUtils.randFloat(-0.006, 0.006),
+      driftZ: THREE.MathUtils.randFloat(-0.006, 0.006),
+      life,
+      maxLife: THREE.MathUtils.randFloat(1.4, 2.8)
+    };
+    this.smokeData[idx] = data;
+    return new THREE.Vector3(data.ox, data.oy + life * 2.5, data.oz);
   }
 
-  update(temp) {
-    for (let p of this.plumeParticles) {
-      p.update(this.pos.x, this.pos.y, temp);
+  update(dt, temp) {
+    const heatMult = THREE.MathUtils.mapLinear(temp, 100, 300, 0.8, 2.2);
+    ventLights.forEach((l, i) => {
+      l.intensity = (i === 0 ? 3.2 : 1.5) * heatMult + Math.sin(clock.elapsedTime * 4 + i) * 0.25;
+    });
+
+    const pos = this.smokeGeo.attributes.position;
+    const col = this.smokeGeo.attributes.color;
+    for (let i = 0; i < this.smokeCount; i++) {
+      const d = this.smokeData[i];
+      d.life += dt * heatMult;
+      if (d.life > d.maxLife) {
+        this.resetParticle(i, false);
+        continue;
+      }
+      const t = d.life / d.maxLife;
+      const y = d.oy + d.life * d.vy * 45;
+      const swirl = Math.sin(y * 2.2 + clock.elapsedTime * 1.5 + i) * 0.14 * t;
+      pos.setXYZ(i, d.ox + d.driftX * d.life * 40 + swirl, y, d.oz + d.driftZ * d.life * 40);
+
+      // 剛噴出為熾熱橘金，上升遇冷轉為暗紫灰礦物雲
+      const fade = Math.sin(t * Math.PI);
+      col.setXYZ(i, THREE.MathUtils.lerp(1.0, 0.25, t) * fade, THREE.MathUtils.lerp(0.45, 0.28, t) * fade, THREE.MathUtils.lerp(0.15, 0.45, t) * fade);
     }
-  }
-
-  display() {
-    push();
-    let x = this.pos.x;
-    let y = this.pos.y;
-
-    noStroke();
-    let rockGrad = drawingContext.createLinearGradient(x - 180, y, x + 180, height);
-    rockGrad.addColorStop(0, '#1c1316');
-    rockGrad.addColorStop(0.5, '#120b0e');
-    rockGrad.addColorStop(1, '#090507');
-    drawingContext.fillStyle = rockGrad;
-
-    beginShape();
-    vertex(x - 220, height);
-    vertex(x - 160, y + 45);
-    vertex(x - 90, y + 20);
-    vertex(x - 45, y + 8);
-    vertex(x - 18, y);
-    vertex(x + 18, y);
-    vertex(x + 55, y + 10);
-    vertex(x + 110, y + 28);
-    vertex(x + 180, y + 55);
-    vertex(x + 240, height);
-    endShape(CLOSE);
-
-    stroke(85, 45, 25, 180);
-    strokeWeight(1.8);
-    noFill();
-    beginShape();
-    vertex(x - 85, y + 26);
-    curveVertex(x - 50, y + 22);
-    curveVertex(x - 25, y + 12);
-    curveVertex(x + 30, y + 16);
-    curveVertex(x + 75, y + 35);
-    endShape();
-
-    blendMode(ADD);
-    let ventHeatGrad = drawingContext.createRadialGradient(x, y + 4, 3, x, y + 4, 45);
-    ventHeatGrad.addColorStop(0, 'rgba(255, 230, 160, 0.9)');
-    ventHeatGrad.addColorStop(0.3, 'rgba(255, 110, 30, 0.7)');
-    ventHeatGrad.addColorStop(1, 'rgba(180, 40, 10, 0)');
-    drawingContext.fillStyle = ventHeatGrad;
-    ellipse(x, y + 4, 75, 24);
-
-    for (let p of this.plumeParticles) {
-      p.display();
-    }
-
-    blendMode(BLEND);
-    pop();
-  }
-}
-
-class ChimneySmokeParticle {
-  constructor(bx, by) {
-    this.bx = bx;
-    this.by = by;
-    this.reset();
-  }
-
-  reset() {
-    this.x = this.bx + random(-15, 15);
-    this.y = this.by + random(-3, 3);
-    this.vx = random(-0.35, 0.35);
-    this.vy = random(-2.5, -5.2);
-    this.size = random(8, 22);
-    this.life = random(60, 130);
-    this.maxLife = this.life;
-  }
-
-  update(bx, by, temp) {
-    this.bx = bx;
-    this.by = by;
-    let speedMult = map(temp, 100, 300, 0.8, 2.3);
-    this.y += this.vy * speedMult;
-    this.x += this.vx + sin(this.y * 0.035 + frameCount * 0.05) * 0.8;
-    this.size += 0.32;
-    this.life--;
-    if (this.life <= 0) this.reset();
-  }
-
-  display() {
-    let t = this.life / this.maxLife;
-    let alpha = map(t, 1, 0, 90, 0);
-    let r = lerp(120, 255, t);
-    let g = lerp(60, 150, t);
-    let b = lerp(80, 50, t);
-    fill(r, g, b, alpha);
-    noStroke();
-    ellipse(this.x, this.y, this.size, this.size);
+    pos.needsUpdate = true;
+    col.needsUpdate = true;
   }
 }
 
 // =============================================================================
-// 生產者：高擬真發光苔 (Realistic Luminescent Moss - 溫差發電機能具體可視化)
+// 生產者：3D 有機菌絲發光苔 (LuminescentMoss3D)
 // =============================================================================
-class RealisticLuminescentMoss {
-  constructor(x, y) {
-    this.pos = createVector(x, y);
-    this.cushions = [];
+class LuminescentMoss3D {
+  constructor(cx, cz) {
+    this.center = new THREE.Vector3(cx, getSeabedHeight(cx, cz), cz);
+    this.group = new THREE.Group();
     this.sporophytes = [];
-    this.thermoelectricSparks = []; // 溫差發電導管光粒 (從 100°C 噴口向上湧入苔蘚)
     this.isBleeding = false;
     this.bleedTimer = 0;
 
-    let clumpData = [
-      { dx: -75, dy: 16, r: 36 },
-      { dx: -45, dy: 9,  r: 42 },
-      { dx: -20, dy: 3,  r: 38 },
-      { dx: 18,  dy: 5,  r: 40 },
-      { dx: 48,  dy: 12, r: 44 },
-      { dx: 85,  dy: 22, r: 35 },
-      { dx: -115, dy: 32, r: 30 },
-      { dx: 125,  dy: 38, r: 32 }
-    ];
-    for (let c of clumpData) {
-      this.cushions.push(new RealisticMossCushion(x + c.dx, y + c.dy, c.r));
+    // 1. 貼合玄武岩坡面的發光菌絲脈絡網 (Mycelium Web)
+    const webVertices = [];
+    const nodeAnchors = [];
+    for (let i = 0; i < 42; i++) {
+      const ang = (i / 42) * Math.PI * 2 + Math.random() * 0.3;
+      const rad = THREE.MathUtils.randFloat(0.45, 2.25);
+      const x = cx + Math.cos(ang) * rad;
+      const z = cz + Math.sin(ang) * rad;
+      const y = getSeabedHeight(x, z) + 0.03;
+      nodeAnchors.push(new THREE.Vector3(x, y, z));
     }
-
-    for (let i = 0; i < 48; i++) {
-      let ox = random(-95, 105);
-      let oy = map(abs(ox), 0, 105, 1, 35);
-      let stalkH = random(40, 85);
-      this.sporophytes.push(new RealisticSporophyte(x + ox, y + oy, stalkH));
+    for (let i = 0; i < nodeAnchors.length; i++) {
+      for (let j = i + 1; j < nodeAnchors.length; j++) {
+        if (nodeAnchors[i].distanceTo(nodeAnchors[j]) < 0.95) {
+          webVertices.push(nodeAnchors[i].x, nodeAnchors[i].y, nodeAnchors[i].z);
+          webVertices.push(nodeAnchors[j].x, nodeAnchors[j].y, nodeAnchors[j].z);
+        }
+      }
     }
-  }
+    const webGeo = new THREE.BufferGeometry();
+    webGeo.setAttribute('position', new THREE.Float32BufferAttribute(webVertices, 3));
+    this.webMat = new THREE.LineBasicMaterial({
+      color: 0x9b55e8,
+      transparent: true,
+      opacity: 0.88,
+      blending: THREE.AdditiveBlending
+    });
+    this.group.add(new THREE.LineSegments(webGeo, this.webMat));
 
-  reposition(x, y) {
-    this.pos.set(x, y);
-    let clumpData = [
-      { dx: -75, dy: 16, r: 36 },
-      { dx: -45, dy: 9,  r: 42 },
-      { dx: -20, dy: 3,  r: 38 },
-      { dx: 18,  dy: 5,  r: 40 },
-      { dx: 48,  dy: 12, r: 44 },
-      { dx: 85,  dy: 22, r: 35 },
-      { dx: -115, dy: 32, r: 30 },
-      { dx: 125,  dy: 38, r: 32 }
-    ];
-    for (let i = 0; i < this.cushions.length; i++) {
-      this.cushions[i].pos.set(x + clumpData[i].dx, y + clumpData[i].dy);
-    }
-    for (let s of this.sporophytes) {
-      let ox = random(-95, 105);
-      let oy = map(abs(ox), 0, 105, 1, 35);
-      s.base.set(x + ox, y + oy);
-    }
-  }
+    // 2. 細長菌絲莖＋呼吸脈動半透明「溫差發電囊」
+    const stalkMat = new THREE.LineBasicMaterial({
+      color: 0x5c367a,
+      transparent: true,
+      opacity: 0.85
+    });
+    const capsuleGeo = new THREE.SphereGeometry(0.055, 10, 10);
+    capsuleGeo.scale(0.8, 1.35, 0.8);
 
-  update(vTemp, aTemp) {
-    let deltaT = max(10, vTemp - aTemp);
-    if (this.bleedTimer > 0) {
-      this.bleedTimer--;
-      if (this.bleedTimer === 0) this.isBleeding = false;
-    }
+    for (let i = 0; i < 55; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const rad = THREE.MathUtils.randFloat(0.35, 1.95);
+      const bx = cx + Math.cos(ang) * rad;
+      const bz = cz + Math.sin(ang) * rad;
+      const by = getSeabedHeight(bx, bz);
+      const h = THREE.MathUtils.randFloat(0.35, 0.92);
+      const leanX = THREE.MathUtils.randFloat(-0.18, 0.18);
+      const leanZ = THREE.MathUtils.randFloat(-0.18, 0.18);
 
-    for (let c of this.cushions) c.update(deltaT, this.isBleeding);
-    for (let s of this.sporophytes) s.update(deltaT, this.isBleeding);
+      const linePos = new Float32Array(6 * 3);
+      const sGeo = new THREE.BufferGeometry();
+      sGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
+      const stalkLine = new THREE.Line(sGeo, stalkMat);
+      this.group.add(stalkLine);
 
-    // 【溫差發電機能展現】：地熱 100°C 與 2°C 冷水溫差驅動之微電流光粒 (從基部沿菌絲湧向孢蒴)
-    if (random(1) < map(deltaT, 50, 300, 0.25, 0.9)) {
-      let s = random(this.sporophytes);
-      this.thermoelectricSparks.push({
-        sporo: s,
-        prog: 0,
-        speed: random(0.02, 0.045)
+      const capMat = new THREE.MeshPhysicalMaterial({
+        color: 0x3a1c54,
+        emissive: 0xa44dff,
+        emissiveIntensity: 2.6,
+        roughness: 0.2,
+        transparent: true,
+        opacity: 0.82
+      });
+      const capMesh = new THREE.Mesh(capsuleGeo, capMat);
+      this.group.add(capMesh);
+
+      this.sporophytes.push({
+        base: new THREE.Vector3(bx, by, bz),
+        h,
+        leanX,
+        leanZ,
+        phase: Math.random() * Math.PI * 2,
+        stalkGeo: sGeo,
+        capMesh,
+        capMat,
+        tipPos: new THREE.Vector3(bx, by + h, bz)
       });
     }
 
-    for (let i = this.thermoelectricSparks.length - 1; i >= 0; i--) {
-      let p = this.thermoelectricSparks[i];
-      p.prog += p.speed;
-      if (p.prog >= 1.0) {
-        this.thermoelectricSparks.splice(i, 1);
+    // 3. 溫差微電流光粒 (沿菌絲往上湧入孢蒴)
+    this.sparkCount = 48;
+    const spPos = new Float32Array(this.sparkCount * 3);
+    this.sparks = [];
+    for (let i = 0; i < this.sparkCount; i++) {
+      this.sparks.push({
+        sporoIdx: Math.floor(Math.random() * this.sporophytes.length),
+        prog: Math.random(),
+        spd: THREE.MathUtils.randFloat(0.4, 0.9)
+      });
+    }
+    this.sparkGeo = new THREE.BufferGeometry();
+    this.sparkGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
+    const sparkMat = new THREE.PointsMaterial({
+      size: 0.08,
+      color: 0xffd27a,
+      transparent: true,
+      opacity: 0.9,
+      map: glowTexture,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    this.group.add(new THREE.Points(this.sparkGeo, sparkMat));
+
+    // 高能紫光洩壓光源
+    this.bleedLight = new THREE.PointLight(0xc266ff, 0, 8);
+    this.bleedLight.position.set(cx, this.center.y + 0.9, cz);
+    this.group.add(this.bleedLight);
+  }
+
+  update(dt, temp) {
+    const t = clock.elapsedTime;
+    const deltaNorm = THREE.MathUtils.clamp((temp - ambientTemp - 60) / 220, 0.15, 1.0);
+
+    if (this.bleedTimer > 0) {
+      this.bleedTimer -= dt;
+      if (this.bleedTimer <= 0) {
+        this.isBleeding = false;
       }
     }
 
-    // 發光苔持續產出抗凍孢子微粒漂流至水中 (提供冰蝦實體食物)
-    if (frameCount % 40 === 0) {
-      let randSporo = random(this.sporophytes);
-      let p = randSporo.getCapsulePos();
-      nutrientSparks.push(new NutrientSpark(p.x, p.y, random(-0.35, 0.35), random(-0.6, -1.2), color(215, 110, 255)));
-    }
-  }
+    this.webMat.opacity = this.isBleeding ? 0.92 : 0.34 + Math.sin(t * 1.8) * 0.08;
+    this.bleedLight.intensity = this.isBleeding ? 3.8 : 0.0;
 
-  display() {
-    push();
-    for (let c of this.cushions) {
-      c.display();
-    }
-
+    // 更新每一株菌絲與發電囊泡
     for (let s of this.sporophytes) {
-      s.display(this.isBleeding);
+      const swayX = Math.sin(t * 1.2 + s.phase) * 0.08 + s.leanX;
+      const swayZ = Math.cos(t * 1.0 + s.phase) * 0.08 + s.leanZ;
+      const pos = s.stalkGeo.attributes.position;
+
+      for (let k = 0; k < 6; k++) {
+        const u = k / 5;
+        const px = s.base.x + swayX * u * u;
+        const py = s.base.y + s.h * u;
+        const pz = s.base.z + swayZ * u * u;
+        pos.setXYZ(k, px, py, pz);
+        if (k === 5) s.tipPos.set(px, py, pz);
+      }
+      pos.needsUpdate = true;
+
+      s.capMesh.position.copy(s.tipPos);
+      const breath = 1.0 + Math.sin(t * 2.8 + s.phase) * (0.1 + deltaNorm * 0.12);
+      s.capMesh.scale.setScalar(breath);
+      s.capMat.emissiveIntensity = this.isBleeding
+        ? 2.4
+        : 0.75 + deltaNorm * 0.8 + Math.sin(t * 3.0 + s.phase) * 0.25;
     }
 
-    // 溫差發電微電流流動 (溫差固碳機能具體展現)
-    blendMode(ADD);
-    for (let p of this.thermoelectricSparks) {
-      let pt = p.sporo.getPointAt(p.prog);
-      fill(255, 230, 130, 220);
-      noStroke();
-      ellipse(pt.x, pt.y, 3.2, 3.2);
+    // 更新溫差電流粒子
+    const spPos = this.sparkGeo.attributes.position;
+    for (let i = 0; i < this.sparkCount; i++) {
+      const sp = this.sparks[i];
+      sp.prog += dt * sp.spd * (0.6 + deltaNorm * 1.6);
+      if (sp.prog >= 1.0) {
+        sp.prog = 0;
+        sp.sporoIdx = Math.floor(Math.random() * this.sporophytes.length);
+      }
+      const s = this.sporophytes[sp.sporoIdx];
+      const u = sp.prog;
+      const x = THREE.MathUtils.lerp(s.base.x, s.tipPos.x, u);
+      const y = THREE.MathUtils.lerp(s.base.y, s.tipPos.y, u);
+      const z = THREE.MathUtils.lerp(s.base.z, s.tipPos.z, u);
+      spPos.setXYZ(i, x, y, z);
     }
-
-    // 高能電子洩壓之柔和紫光漫射 (避免菌絲過熱燒毀機能)
-    if (this.isBleeding) {
-      drawingContext.save();
-      let bleedGrad = drawingContext.createRadialGradient(this.pos.x, this.pos.y - 50, 15, this.pos.x, this.pos.y - 50, 220);
-      bleedGrad.addColorStop(0, 'rgba(210, 90, 255, 0.45)');
-      bleedGrad.addColorStop(0.5, 'rgba(130, 30, 220, 0.16)');
-      bleedGrad.addColorStop(1, 'rgba(20, 0, 60, 0)');
-      drawingContext.fillStyle = bleedGrad;
-      drawingContext.beginPath();
-      drawingContext.arc(this.pos.x, this.pos.y - 50, 220, 0, Math.PI * 2);
-      drawingContext.fill();
-      drawingContext.restore();
-    }
-    blendMode(BLEND);
-
-    pop();
+    spPos.needsUpdate = true;
   }
 
   triggerVioletBleed() {
     this.isBleeding = true;
-    this.bleedTimer = 180;
+    this.bleedTimer = 2.6;
   }
 
   burstSpores() {
-    for (let s of this.sporophytes) {
-      let tip = s.getCapsulePos();
-      for (let k = 0; k < 3; k++) {
-        sporeClouds.push(new RealisticSporeDust(tip.x, tip.y));
+    for (let i = 0; i < 95; i++) {
+      const s = this.sporophytes[Math.floor(Math.random() * this.sporophytes.length)];
+      sporeBursts.push(new SporeParticle3D(s.tipPos));
+    }
+  }
+}
+
+class SporeParticle3D {
+  constructor(origin) {
+    this.pos = origin.clone();
+    this.vel = new THREE.Vector3(
+      THREE.MathUtils.randFloat(-0.9, 0.9),
+      THREE.MathUtils.randFloat(0.6, 1.8),
+      THREE.MathUtils.randFloat(-0.9, 0.9)
+    );
+    this.life = 1.0;
+    const mat = new THREE.SpriteMaterial({
+      map: glowTexture,
+      color: 0xd98cff,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending
+    });
+    this.sprite = new THREE.Sprite(mat);
+    this.sprite.position.copy(this.pos);
+    this.sprite.scale.setScalar(0.36);
+    scene.add(this.sprite);
+  }
+
+  update(dt) {
+    this.vel.multiplyScalar(0.96);
+    this.vel.y += 0.18 * dt;
+    this.pos.addScaledVector(this.vel, dt);
+    this.life -= dt * 0.28;
+    this.sprite.position.copy(this.pos);
+    this.sprite.material.opacity = Math.max(0, this.life * 0.9);
+    return this.life > 0;
+  }
+
+  dispose() {
+    scene.remove(this.sprite);
+    this.sprite.material.dispose();
+  }
+}
+
+// =============================================================================
+// 電感魚螺旋角質卵鞘 (ChimaeraEgg3D - 美人魚的錢包)
+// =============================================================================
+class ChimaeraEgg3D {
+  constructor(x, z) {
+    this.pos = new THREE.Vector3(x, getSeabedHeight(x, z) + 0.32, z);
+    this.group = new THREE.Group();
+    this.group.position.copy(this.pos);
+    this.group.rotation.set(0.15, -0.4, 0.22);
+
+    // 1. 紡錘形半透明角質卵鞘
+    const profile = [];
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16;
+      const y = (t - 0.5) * 0.65;
+      const r = Math.sin(t * Math.PI) * 0.16;
+      profile.push(new THREE.Vector2(r, y));
+    }
+    const shellGeo = new THREE.LatheGeometry(profile, 18);
+    const shellMat = new THREE.MeshPhysicalMaterial({
+      color: 0x164a62,
+      emissive: 0x0b2a3b,
+      emissiveIntensity: 0.45,
+      roughness: 0.22,
+      clearcoat: 0.9,
+      transparent: true,
+      opacity: 0.62,
+      side: THREE.DoubleSide
+    });
+    this.group.add(new THREE.Mesh(shellGeo, shellMat));
+
+    // 2. 螺旋角質稜脊
+    const ridgeMat = new THREE.LineBasicMaterial({
+      color: 0x62c5eb,
+      transparent: true,
+      opacity: 0.45
+    });
+    for (let k = 0; k < 2; k++) {
+      const pts = [];
+      for (let i = 0; i <= 28; i++) {
+        const t = i / 28;
+        const a = t * Math.PI * 4 + k * Math.PI;
+        const r = Math.sin(t * Math.PI) * 0.168;
+        pts.push(new THREE.Vector3(Math.cos(a) * r, (t - 0.5) * 0.65, Math.sin(a) * r));
       }
+      const rGeo = new THREE.BufferGeometry().setFromPoints(pts);
+      this.group.add(new THREE.Line(rGeo, ridgeMat));
     }
-  }
-}
 
-class RealisticMossCushion {
-  constructor(x, y, radius) {
-    this.pos = createVector(x, y);
-    this.r = radius;
-    this.fronds = [];
+    // 3. 四角錨定捲鬚
+    const tendrilMat = new THREE.LineBasicMaterial({
+      color: 0x529cb8,
+      transparent: true,
+      opacity: 0.6
+    });
+    [
+      [0.08, -0.28, 0.35, -0.5, 0.2],
+      [-0.08, -0.28, -0.35, -0.5, -0.18],
+      [0.06, 0.28, 0.28, 0.55, 0.15],
+      [-0.06, 0.28, -0.28, 0.55, -0.15]
+    ].forEach(([sx, sy, ex, ey, ez]) => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sx, sy, 0),
+        new THREE.Vector3((sx + ex) * 0.6, (sy + ey) * 0.5, ez * 0.6),
+        new THREE.Vector3(ex, ey, ez)
+      ]);
+      const tGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(10));
+      this.group.add(new THREE.Line(tGeo, tendrilMat));
+    });
 
-    let count = floor(radius * 1.8);
-    for (let i = 0; i < count; i++) {
-      let ang = random(TWO_PI);
-      let distR = random(0.15, 1.0) * radius;
-      this.fronds.push({
-        rx: cos(ang) * distR,
-        ry: sin(ang) * distR * 0.65,
-        len: random(7, 16),
-        baseAngle: -HALF_PI + random(-0.75, 0.75),
-        phase: random(TWO_PI),
-        leafColor: random() > 0.4 ? color(28, 20, 38) : color(20, 26, 32)
-      });
-    }
-  }
-
-  update(deltaT, isBleeding) {}
-
-  display() {
-    push();
-    translate(this.pos.x, this.pos.y);
-
-    noStroke();
-    fill(14, 10, 18);
-    ellipse(0, 0, this.r * 2.3, this.r * 1.45);
-
-    for (let f of this.fronds) {
-      let sway = sin(frameCount * 0.03 + f.phase) * 0.08;
-      let curA = f.baseAngle + sway;
-      let ex = f.rx + cos(curA) * f.len;
-      let ey = f.ry + sin(curA) * f.len;
-
-      stroke(f.leafColor);
-      strokeWeight(1.6);
-      line(f.rx, f.ry, ex, ey);
-
-      blendMode(ADD);
-      noStroke();
-      fill(160, 65, 240, 130);
-      ellipse(ex, ey, 2.2, 2.2);
-      blendMode(BLEND);
-    }
-    pop();
-  }
-}
-
-class RealisticSporophyte {
-  constructor(bx, by, stalkH) {
-    this.base = createVector(bx, by);
-    this.h = stalkH;
-    this.swaySeed = random(TWO_PI);
-    this.flex = random(-0.3, 0.3);
-  }
-
-  update(deltaT, isBleeding) {}
-
-  getCapsulePos() {
-    let t = frameCount * 0.022 + this.swaySeed;
-    let sway = sin(t) * 14 + this.flex * 22;
-    return createVector(this.base.x + sway, this.base.y - this.h);
-  }
-
-  getPointAt(prog) {
-    let tip = this.getCapsulePos();
-    let midX = (this.base.x + tip.x) * 0.5 + this.flex * 18;
-    let midY = (this.base.y + tip.y) * 0.5;
-    let qx = (1 - prog) * (1 - prog) * this.base.x + 2 * (1 - prog) * prog * midX + prog * prog * tip.x;
-    let qy = (1 - prog) * (1 - prog) * this.base.y + 2 * (1 - prog) * prog * midY + prog * prog * tip.y;
-    return createVector(qx, qy);
-  }
-
-  display(isBleed) {
-    let tip = this.getCapsulePos();
-    let midX = (this.base.x + tip.x) * 0.5 + this.flex * 18;
-    let midY = (this.base.y + tip.y) * 0.5;
-
-    push();
-    noFill();
-    stroke(75, 38, 65, 230);
-    strokeWeight(1.2);
-    beginShape();
-    vertex(this.base.x, this.base.y);
-    quadraticVertex(midX, midY, tip.x, tip.y);
-    endShape();
-
-    let stalkAngle = atan2(tip.y - midY, tip.x - midX);
-    translate(tip.x, tip.y);
-    rotate(stalkAngle + HALF_PI);
-
-    noStroke();
-    fill(35, 18, 45);
-    ellipse(0, 0, 6.5, 11);
-
-    blendMode(ADD);
-    let pulse = 140 + sin(frameCount * 0.09 + this.swaySeed) * 50;
-    if (isBleed) pulse = 240;
-    fill(195, 75, 255, pulse);
-    ellipse(0, 0, 5, 8.5);
-
-    fill(250, 215, 160, 220);
-    triangle(-2, -5.5, 2, -5.5, 0, -8.5);
-
-    blendMode(BLEND);
-    pop();
-  }
-}
-
-class RealisticSporeDust {
-  constructor(x, y) {
-    this.pos = createVector(x, y);
-    let a = random(-PI * 0.88, -PI * 0.12);
-    let spd = random(1.6, 5.2);
-    this.vel = createVector(cos(a) * spd, sin(a) * spd);
-    this.life = random(130, 240);
-    this.maxLife = this.life;
-    this.size = random(2.2, 4.2);
+    // 4. 內部搏動胚胎剪影
+    const embryoMat = new THREE.MeshBasicMaterial({
+      color: 0xffb35c,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending
+    });
+    this.embryoMesh = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), embryoMat);
+    this.group.add(this.embryoMesh);
   }
 
   update() {
-    this.pos.add(this.vel);
-    this.vel.mult(0.97);
-    this.vel.x += sin(this.pos.y * 0.03 + frameCount * 0.035) * 0.12;
-    this.vel.y -= 0.09;
-    this.life--;
-  }
-
-  get dead() { return this.life <= 0; }
-
-  display() {
-    push();
-    blendMode(ADD);
-    let a = map(this.life, 0, this.maxLife, 0, 220);
-    fill(215, 115, 255, a);
-    noStroke();
-    ellipse(this.pos.x, this.pos.y, this.size, this.size);
-    fill(255, 255, 255, a * 0.7);
-    ellipse(this.pos.x, this.pos.y, this.size * 0.5, this.size * 0.5);
-    blendMode(BLEND);
-    pop();
+    const beat = 1.0 + Math.sin(clock.elapsedTime * 3.2) * 0.18;
+    this.embryoMesh.scale.set(beat, beat * 1.25, beat);
   }
 }
 
 // =============================================================================
-// 電感魚卵囊 (Realistic Fish Egg - 代際守護目標)
+// 頂級捕食者：3D 透明膠質無眼電感銀鮫 (GalvanicChimaera3D)
 // =============================================================================
-class RealisticFishEgg {
-  constructor(x, y) {
-    this.pos = createVector(x, y);
-  }
-
-  reposition(x, y) {
-    this.pos.set(x, y);
-  }
-
-  update() {}
-
-  display() {
-    push();
-    let x = this.pos.x;
-    let y = this.pos.y;
-
-    noStroke();
-    fill(18, 12, 16);
-    ellipse(x, y + 15, 60, 20);
-
-    stroke(70, 160, 210, 190);
-    strokeWeight(1.8);
-    let eggGrad = drawingContext.createLinearGradient(x - 16, y - 24, x + 16, y + 24);
-    eggGrad.addColorStop(0, '#0c2838');
-    eggGrad.addColorStop(0.5, '#071822');
-    eggGrad.addColorStop(1, '#030c12');
-    drawingContext.fillStyle = eggGrad;
-    ellipse(x, y, 34, 48);
-
-    blendMode(ADD);
-    let beat = sin(frameCount * 0.055) * 3;
-    fill(255, 185, 70, 160);
-    ellipse(x, y + 2, 16 + beat, 22 + beat);
-    fill(90, 235, 255, 110);
-    ellipse(x, y, 24, 32);
-
-    blendMode(BLEND);
-    pop();
-  }
-}
-
-// =============================================================================
-// 頂級捕食者：擬真深海電感銀鮫 (Realistic Chimaera Fish - 電感獵捕機能具體展現)
-// =============================================================================
-class RealisticChimaeraFish {
-  constructor(x, y) {
-    this.pos = createVector(x, y);
-    this.vel = createVector(1.3, 0);
-    this.acc = createVector(0, 0);
-    this.target = createVector(x, y);
-
-    this.numSegs = 22;
-    this.segLen = 13.5;
+class GalvanicChimaera3D {
+  constructor(x, y, z) {
+    this.group = new THREE.Group();
+    this.numSegs = 24;
+    this.segLen = 0.21;
     this.segs = [];
     for (let i = 0; i < this.numSegs; i++) {
-      this.segs.push(createVector(x - i * this.segLen, y));
-    }
-    this.angles = new Array(this.numSegs).fill(0);
-
-    this.radii = [];
-    for (let i = 0; i < this.numSegs; i++) {
-      let t = i / (this.numSegs - 1);
-      let r;
-      if (t < 0.12) {
-        r = map(t, 0, 0.12, 11, 27);
-      } else if (t < 0.36) {
-        r = map(t, 0.12, 0.36, 27, 23);
-      } else if (t < 0.72) {
-        r = map(t, 0.36, 0.72, 23, 10);
-      } else {
-        r = map(t, 0.72, 1.0, 10, 2.2);
-      }
-      this.radii.push(r);
+      this.segs.push(new THREE.Vector3(x - i * this.segLen, y, z));
     }
 
-    this.barbels = [
-      new RealisticBarbel(-0.55, 42, 5),
-      new RealisticBarbel(0.55, 42, 5),
-      new RealisticBarbel(-0.2, 58, 6),
-      new RealisticBarbel(0.2, 58, 6)
-    ];
-
+    this.vel = new THREE.Vector3(0.035, 0, 0.01);
+    this.target = new THREE.Vector3(1.2, -0.4, 0.6);
     this.state = 'CRUISE';
     this.metabolicMode = 'LOW';
-    this.maxSpeed = 1.45;
+    this.maxSpeed = 0.042;
     this.finCycle = 0;
     this.guardTheta = 0;
     this.energyAbsorption = 0;
     this.stalkingTarget = null;
-  }
 
-  get headPos() {
-    return this.segs[0];
+    // 銀鮫體態半徑分佈 (流線鼻吻 -> 圓頂膠質胸腹 -> 細長鞭狀鼠尾)
+    this.radii = [];
+    for (let i = 0; i < this.numSegs; i++) {
+      const t = i / (this.numSegs - 1);
+      let r;
+      if (t < 0.1) r = THREE.MathUtils.lerp(0.09, 0.34, t / 0.1);
+      else if (t < 0.28) r = THREE.MathUtils.lerp(0.34, 0.31, (t - 0.1) / 0.18);
+      else if (t < 0.65) r = THREE.MathUtils.lerp(0.31, 0.095, (t - 0.28) / 0.37);
+      else r = THREE.MathUtils.lerp(0.095, 0.015, (t - 0.65) / 0.35);
+      this.radii.push(r);
+    }
+
+    // 1. 外層：高水合半透明膠質體層 (動態管狀網格)
+    this.radialSegs = 12;
+    const vertCount = this.numSegs * this.radialSegs;
+    const bodyPos = new Float32Array(vertCount * 3);
+    const indices = [];
+    for (let i = 0; i < this.numSegs - 1; i++) {
+      for (let j = 0; j < this.radialSegs; j++) {
+        const nextJ = (j + 1) % this.radialSegs;
+        const a = i * this.radialSegs + j;
+        const b = (i + 1) * this.radialSegs + j;
+        const c = (i + 1) * this.radialSegs + nextJ;
+        const d = i * this.radialSegs + nextJ;
+        indices.push(a, b, d, b, c, d);
+      }
+    }
+    this.bodyGeo = new THREE.BufferGeometry();
+    this.bodyGeo.setAttribute('position', new THREE.BufferAttribute(bodyPos, 3));
+    this.bodyGeo.setIndex(indices);
+
+    const gelMat = new THREE.MeshPhysicalMaterial({
+      color: 0x3ba8d8,
+      emissive: 0x0d3652,
+      emissiveIntensity: 0.75,
+      roughness: 0.12,
+      metalness: 0.05,
+      clearcoat: 1.0,
+      transparent: true,
+      opacity: 0.44,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    this.bodyMesh = new THREE.Mesh(this.bodyGeo, gelMat);
+    this.group.add(this.bodyMesh);
+
+    // 2. 內層：若隱若現的發光軟骨脊柱與顱內電感神經節 (無五官符號)
+    const spinePos = new Float32Array(this.numSegs * 3);
+    this.spineGeo = new THREE.BufferGeometry();
+    this.spineGeo.setAttribute('position', new THREE.BufferAttribute(spinePos, 3));
+    this.spineMat = new THREE.LineBasicMaterial({
+      color: 0x8ef2ff,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending
+    });
+    this.group.add(new THREE.Line(this.spineGeo, this.spineMat));
+
+    this.neuroCore = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 10, 10),
+      new THREE.MeshBasicMaterial({
+        color: 0x80e8ff,
+        transparent: true,
+        opacity: 0.65,
+        blending: THREE.AdditiveBlending
+      })
+    );
+    this.neuroCore.scale.set(1.4, 0.85, 0.9);
+    this.group.add(this.neuroCore);
+
+    // 3. 頭部羅倫氏壺腹感應微孔 (獵捕時閃爍)
+    this.poreCount = 14;
+    const porePos = new Float32Array(this.poreCount * 3);
+    this.poreGeo = new THREE.BufferGeometry();
+    this.poreGeo.setAttribute('position', new THREE.BufferAttribute(porePos, 3));
+    this.poreMat = new THREE.PointsMaterial({
+      size: 0.055,
+      color: 0xa6f4ff,
+      transparent: true,
+      opacity: 0.7,
+      map: glowTexture,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    this.group.add(new THREE.Points(this.poreGeo, this.poreMat));
+
+    // 4. 寬大薄透「蝶翼狀胸鰭」＋放射狀鰭條
+    const finMat = new THREE.MeshPhysicalMaterial({
+      color: 0x56c5f0,
+      emissive: 0x174d73,
+      emissiveIntensity: 0.55,
+      roughness: 0.15,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    this.pectoralWings = [-1, 1].map((side) => {
+      const geo = new THREE.BufferGeometry();
+      // 7x4 網格構成扇形翼膜
+      const cols = 7;
+      const rows = 4;
+      const pArr = new Float32Array(cols * rows * 3);
+      const idx = [];
+      for (let r = 0; r < rows - 1; r++) {
+        for (let c = 0; c < cols - 1; c++) {
+          const a = r * cols + c;
+          const b = r * cols + c + 1;
+          const cc = (r + 1) * cols + c;
+          const d = (r + 1) * cols + c + 1;
+          idx.push(a, cc, b, b, cc, d);
+        }
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(pArr, 3));
+      geo.setIndex(idx);
+      const mesh = new THREE.Mesh(geo, finMat);
+      this.group.add(mesh);
+      return { side, geo, cols, rows };
+    });
+
+    // 5. 四條流體慣性電感觸鬚
+    this.barbels = [
+      { ang: -0.52, len: 0.72, joints: 7, nodes: [] },
+      { ang: 0.52, len: 0.72, joints: 7, nodes: [] },
+      { ang: -0.2, len: 1.05, joints: 9, nodes: [] },
+      { ang: 0.2, len: 1.05, joints: 9, nodes: [] }
+    ];
+    this.barbels.forEach((b) => {
+      for (let i = 0; i < b.joints; i++) b.nodes.push(new THREE.Vector3(x, y, z));
+      const bPos = new Float32Array(b.joints * 3);
+      b.geo = new THREE.BufferGeometry();
+      b.geo.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
+      const line = new THREE.Line(
+        b.geo,
+        new THREE.LineBasicMaterial({ color: 0x74dbff, transparent: true, opacity: 0.72 })
+      );
+      this.group.add(line);
+
+      b.tipSprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowTexture,
+          color: 0x9ef4ff,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending
+        })
+      );
+      b.tipSprite.scale.setScalar(0.11);
+      this.group.add(b.tipSprite);
+    });
+
+    // 6. 羅倫氏主動電感掃描弧環
+    this.radarRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.18, 0.21, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0x7be8ff,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending
+      })
+    );
+    this.group.add(this.radarRing);
+
+    // 7. 魚體微弱冷光點光源 (照亮經過的岩石與孢子)
+    this.fishLight = new THREE.PointLight(0x5fd8ff, 1.4, 5.5);
+    this.group.add(this.fishLight);
   }
 
   toggleGuardEgg() {
     this.state = this.state === 'GUARD_EGG' ? 'CRUISE' : 'GUARD_EGG';
   }
 
-  sense(shrimpList, moss, eggObj, mx, my) {
-    let head = this.segs[0];
+  sense(shrimpList, eggObj) {
+    const head = this.segs[0];
 
-    // 【代際守護機能】：在巨型卵囊周圍以低速盤旋護卵
     if (this.state === 'GUARD_EGG') {
-      this.guardTheta += 0.011;
-      this.target.set(eggObj.pos.x + cos(this.guardTheta) * 125, eggObj.pos.y - 35 + sin(this.guardTheta) * 45);
+      this.guardTheta += 0.016;
+      this.target.set(
+        eggObj.pos.x + Math.cos(this.guardTheta) * 1.85,
+        eggObj.pos.y + 0.45 + Math.sin(this.guardTheta * 2) * 0.22,
+        eggObj.pos.z + Math.sin(this.guardTheta) * 1.85
+      );
+      this.stalkingTarget = null;
       return;
     }
 
-    // 【羅倫氏電感獵捕機能】：探測微型冰蝦發出的肌肉神經電波
     let closest = null;
-    let minD = 230;
+    let minD = 4.8;
     for (let s of shrimpList) {
-      let d = dist(head.x, head.y, s.pos.x, s.pos.y);
+      const d = head.distanceTo(s.pos);
       if (d < minD) {
         minD = d;
         closest = s;
       }
     }
-
     this.stalkingTarget = closest;
 
     if (closest) {
-      this.target = closest.pos.copy();
-      let d = dist(head.x, head.y, closest.pos.x, closest.pos.y);
-      if (d < 65) {
+      this.target.copy(closest.pos);
+      if (minD < 1.2) {
         this.state = 'STRIKE';
-        // 瞬間發動突刺生物電弧擊昏並吞食
-        if (d < 30) {
+        if (minD < 0.48) {
           closest.consumed = true;
-          this.energyAbsorption = 1.0; // 捕食成功，能量充盈注入側線
-          triggerDischargeSound();
+          this.energyAbsorption = 1.0;
+          this.dischargeStun(true);
         }
       } else {
         this.state = 'HUNT';
       }
     } else {
       this.state = 'CRUISE';
-      if (frameCount % 180 === 0 || p5.Vector.dist(head, this.target) < 55) {
-        this.target.set(random(width * 0.15, width * 0.85), random(height * 0.25, height * 0.78));
+      if (head.distanceTo(this.target) < 0.9 || Math.random() < 0.008) {
+        const tx = THREE.MathUtils.randFloat(-4.6, 4.2);
+        const tz = THREE.MathUtils.randFloat(-3.4, 3.2);
+        const floorY = getSeabedHeight(tx, tz) + 0.95;
+        const ceilY = getIceCeilingHeight(tx, tz) - 0.95;
+        this.target.set(tx, THREE.MathUtils.randFloat(floorY, Math.max(floorY + 0.4, ceilY)), tz);
       }
     }
   }
 
-  update() {
-    let head = this.segs[0];
-    let desired = p5.Vector.sub(this.target, head);
-    let speed = this.metabolicMode === 'LOW' ? this.maxSpeed : this.maxSpeed * 1.8;
-    if (this.state === 'STRIKE') speed *= 1.6;
+  update(dt) {
+    const head = this.segs[0];
+    const desired = new THREE.Vector3().subVectors(this.target, head);
+    let speed = this.metabolicMode === 'LOW' ? this.maxSpeed : this.maxSpeed * 1.75;
+    if (this.state === 'STRIKE') speed *= 1.55;
 
-    desired.setMag(speed);
-    let steer = p5.Vector.sub(desired, this.vel).limit(0.06);
-    this.acc.add(steer);
-    this.vel.add(this.acc);
-    this.vel.limit(speed);
+    if (desired.lengthSq() > 0.0001) {
+      desired.normalize().multiplyScalar(speed);
+      const steer = desired.sub(this.vel).clampLength(0, 0.0032);
+      this.vel.add(steer);
+    }
+    this.vel.clampLength(0, speed);
     head.add(this.vel);
-    this.acc.mult(0);
 
-    this.angles[0] = this.vel.heading();
-    this.finCycle += 0.075 * (speed / 1.45);
+    // 避免穿入岩床或冰蓋
+    const floorLim = getSeabedHeight(head.x, head.z) + 0.55;
+    const ceilLim = getIceCeilingHeight(head.x, head.z) - 0.65;
+    if (head.y < floorLim) head.y = THREE.MathUtils.lerp(head.y, floorLim, 0.25);
+    if (head.y > ceilLim) head.y = THREE.MathUtils.lerp(head.y, ceilLim, 0.25);
+
+    this.finCycle += dt * 3.6 * (speed / 0.042);
+
+    // 更新 3D 脊柱跟隨＋流體推進擺動
+    const fwd = this.vel.clone().normalize();
+    const worldUp = new THREE.Vector3(0, 1, 0);
+    const right = new THREE.Vector3().crossVectors(fwd, worldUp).normalize();
+    if (right.lengthSq() < 0.01) right.set(1, 0, 0);
 
     for (let i = 1; i < this.numSegs; i++) {
-      let prev = this.segs[i - 1];
-      let curr = this.segs[i];
-      let dir = p5.Vector.sub(curr, prev).setMag(this.segLen);
-      curr.set(p5.Vector.add(prev, dir));
-      this.angles[i] = dir.heading();
+      const prev = this.segs[i - 1];
+      const curr = this.segs[i];
+      const dir = new THREE.Vector3().subVectors(curr, prev);
+      if (dir.lengthSq() < 0.00001) dir.set(-fwd.x, -fwd.y, -fwd.z);
+      dir.normalize().multiplyScalar(this.segLen);
+
+      const wave = Math.sin(this.finCycle * 1.4 - i * 0.45) * THREE.MathUtils.mapLinear(i, 1, this.numSegs - 1, 0.004, 0.045);
+      dir.addScaledVector(right, wave);
+      dir.normalize().multiplyScalar(this.segLen);
+      curr.copy(prev).add(dir);
     }
 
-    for (let b of this.barbels) {
-      b.update(head, this.angles[0], this.vel);
-    }
+    if (this.energyAbsorption > 0) this.energyAbsorption = Math.max(0, this.energyAbsorption - dt * 0.7);
 
-    if (this.energyAbsorption > 0) this.energyAbsorption -= 0.02;
+    this.updateBodyGeometry(fwd, right);
+    this.updatePectoralWings(fwd, right);
+    this.updateHeadAndBarbels(fwd, right);
+    this.fishLight.position.copy(head);
   }
 
-  display() {
-    push();
-    this.drawRealisticPectoralFins();
-    this.drawRealisticDorsalFin();
-    this.drawRealisticCaudalFin();
-    this.drawRealisticFishBody();
-    this.drawRealisticFishHead();
-    this.drawLateralLine();
-
-    // 羅倫氏電感天線主動掃描獵物電流之微光漣漪 (自然無方框)
-    if (this.state === 'HUNT' && this.stalkingTarget) {
-      this.drawElectroLocationRadar();
-    }
-
-    pop();
-  }
-
-  // 電感魚羅倫氏陣列電場定位 (微波漣漪)
-  drawElectroLocationRadar() {
-    let head = this.segs[0];
-    let target = this.stalkingTarget.pos;
-    push();
-    blendMode(ADD);
-    let d = dist(head.x, head.y, target.x, target.y);
-    let pulseR = (frameCount * 2.5) % d;
-    stroke(80, 220, 255, map(pulseR, 0, d, 140, 0));
-    strokeWeight(1);
-    noFill();
-    let angTo = atan2(target.y - head.y, target.x - head.x);
-    arc(head.x, head.y, pulseR * 2, pulseR * 1.5, angTo - 0.45, angTo + 0.45);
-    blendMode(BLEND);
-    pop();
-  }
-
-  drawRealisticFishBody() {
-    let leftPts = [];
-    let rightPts = [];
+  updateBodyGeometry(fwd, right) {
+    const pos = this.bodyGeo.attributes.position;
+    const spPos = this.spineGeo.attributes.position;
+    const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
 
     for (let i = 0; i < this.numSegs; i++) {
-      let p = this.segs[i];
-      let ang = this.angles[i];
-      let r = this.radii[i];
-      leftPts.push(createVector(p.x + cos(ang - HALF_PI) * r, p.y + sin(ang - HALF_PI) * r));
-      rightPts.push(createVector(p.x + cos(ang + HALF_PI) * r, p.y + sin(ang + HALF_PI) * r));
-    }
+      const p = this.segs[i];
+      spPos.setXYZ(i, p.x, p.y, p.z);
 
-    push();
-    let head = this.segs[0];
-    let bodyGrad = drawingContext.createLinearGradient(head.x, head.y - 25, head.x, head.y + 25);
-    bodyGrad.addColorStop(0, '#0a2236');
-    bodyGrad.addColorStop(0.5, '#071724');
-    bodyGrad.addColorStop(1, '#11354d');
-    drawingContext.fillStyle = bodyGrad;
+      let tan;
+      if (i === 0) tan = fwd.clone();
+      else tan = new THREE.Vector3().subVectors(this.segs[i - 1], p).normalize();
 
-    stroke(55, 145, 195, 150);
-    strokeWeight(1.2);
+      const segR = new THREE.Vector3().crossVectors(tan, up).normalize();
+      const segU = new THREE.Vector3().crossVectors(segR, tan).normalize();
+      const r = this.radii[i];
 
-    beginShape();
-    for (let pt of leftPts) curveVertex(pt.x, pt.y);
-    for (let i = rightPts.length - 1; i >= 0; i--) curveVertex(rightPts[i].x, rightPts[i].y);
-    endShape(CLOSE);
-
-    // V 形肌節陰影 (Myomeres)
-    stroke(15, 45, 68, 120);
-    strokeWeight(1.2);
-    noFill();
-    for (let i = 2; i < this.numSegs - 2; i += 2) {
-      let p = this.segs[i];
-      let ang = this.angles[i];
-      let r = this.radii[i];
-      let pTop = p5.Vector.add(p, p5.Vector.fromAngle(ang - HALF_PI, r * 0.85));
-      let pMid = p5.Vector.add(p, p5.Vector.fromAngle(ang, 4));
-      let pBot = p5.Vector.add(p, p5.Vector.fromAngle(ang + HALF_PI, r * 0.85));
-      line(pTop.x, pTop.y, pMid.x, pMid.y);
-      line(pMid.x, pMid.y, pBot.x, pBot.y);
-    }
-
-    // 捕食成功後沿脊柱流動之能量充盈光芒 (食物鏈物質吸收機能)
-    if (this.energyAbsorption > 0) {
-      blendMode(ADD);
-      stroke(100, 255, 230, this.energyAbsorption * 220);
-      strokeWeight(2.5);
-      beginShape();
-      for (let p of this.segs) curveVertex(p.x, p.y);
-      endShape();
-      blendMode(BLEND);
-    }
-
-    pop();
-  }
-
-  drawRealisticFishHead() {
-    let head = this.segs[0];
-    let ang = this.angles[0];
-
-    push();
-    let mouthTip = createVector(head.x + cos(ang) * 16, head.y + sin(ang) * 16);
-    let jawCleft = createVector(head.x + cos(ang + 0.5) * 8, head.y + sin(ang + 0.5) * 8);
-    stroke(65, 165, 215, 190);
-    strokeWeight(1.4);
-    line(mouthTip.x, mouthTip.y, jawCleft.x, jawCleft.y);
-
-    noFill();
-    stroke(50, 130, 175, 170);
-    strokeWeight(1.6);
-    let gillBase = createVector(head.x + cos(ang) * 3, head.y + sin(ang) * 3);
-    arc(gillBase.x, gillBase.y, 22, 28, ang + PI - 0.7, ang + PI + 0.7);
-
-    // 平滑退化眼痕跡 (自然盲眼)
-    fill(18, 48, 72, 190);
-    noStroke();
-    let eyeDist = 11.5;
-    ellipse(head.x + cos(ang + 0.62) * eyeDist, head.y + sin(ang + 0.62) * eyeDist, 4.5, 3.2);
-    ellipse(head.x + cos(ang - 0.62) * eyeDist, head.y + sin(ang - 0.62) * eyeDist, 4.5, 3.2);
-
-    // 羅倫氏壺腹感應微孔
-    fill(130, 225, 255, 120);
-    for (let a = -0.55; a <= 0.55; a += 0.28) {
-      let px = head.x + cos(ang + a) * 17;
-      let py = head.y + sin(ang + a) * 17;
-      ellipse(px, py, 1.8, 1.8);
-    }
-
-    for (let b of this.barbels) b.display();
-    pop();
-  }
-
-  drawRealisticPectoralFins() {
-    let p = this.segs[2];
-    let ang = this.angles[2];
-    let wave = sin(this.finCycle) * 0.35;
-
-    for (let side = -1; side <= 1; side += 2) {
-      push();
-      let norm = ang + HALF_PI * side;
-      let bx = p.x + cos(norm) * (this.radii[2] - 2);
-      let by = p.y + sin(norm) * (this.radii[2] - 2);
-      let finA = ang + (PI * 0.62 + wave) * side;
-      let len = 34;
-
-      stroke(70, 185, 235, 130);
-      strokeWeight(0.9);
-      fill(35, 110, 160, 45);
-
-      beginShape();
-      vertex(bx, by);
-      let t1 = createVector(bx + cos(finA - 0.35 * side) * (len * 0.75), by + sin(finA - 0.35 * side) * (len * 0.75));
-      let t2 = createVector(bx + cos(finA) * len, by + sin(finA) * len);
-      let t3 = createVector(bx + cos(finA + 0.35 * side) * (len * 0.6), by + sin(finA + 0.35 * side) * (len * 0.6));
-      curveVertex(bx, by);
-      curveVertex(t1.x, t1.y);
-      curveVertex(t2.x, t2.y);
-      curveVertex(t3.x, t3.y);
-      curveVertex(bx, by);
-      endShape(CLOSE);
-
-      line(bx, by, t1.x, t1.y);
-      line(bx, by, t2.x, t2.y);
-      line(bx, by, t3.x, t3.y);
-      pop();
-    }
-  }
-
-  drawRealisticDorsalFin() {
-    push();
-    noStroke();
-    fill(45, 130, 185, 55);
-
-    beginShape();
-    for (let i = 4; i < 14; i++) {
-      let p = this.segs[i];
-      let ang = this.angles[i];
-      let norm = ang - HALF_PI;
-      let h = map(sin(map(i, 4, 14, 0, PI)), 0, 1, 3, 15) + sin(this.finCycle + i * 0.3) * 2;
-      vertex(p.x + cos(norm) * (this.radii[i] + h), p.y + sin(norm) * (this.radii[i] + h));
-    }
-    for (let i = 13; i >= 4; i--) {
-      let p = this.segs[i];
-      let ang = this.angles[i];
-      let norm = ang - HALF_PI;
-      vertex(p.x + cos(norm) * this.radii[i], p.y + sin(norm) * this.radii[i]);
-    }
-    endShape(CLOSE);
-    pop();
-  }
-
-  drawRealisticCaudalFin() {
-    let tail = this.segs[this.numSegs - 1];
-    let prev = this.segs[this.numSegs - 2];
-    let tailAng = atan2(tail.y - prev.y, tail.x - prev.x);
-
-    push();
-    translate(tail.x, tail.y);
-    rotate(tailAng);
-
-    stroke(75, 195, 245, 150);
-    strokeWeight(1);
-    fill(35, 115, 170, 70);
-
-    beginShape();
-    vertex(0, 0);
-    curveVertex(0, 0);
-    curveVertex(30, -15);
-    curveVertex(38, -4);
-    curveVertex(18, 0);
-    curveVertex(30, 11);
-    curveVertex(22, 15);
-    curveVertex(0, 0);
-    endShape(CLOSE);
-
-    line(0, 0, 30, -15);
-    line(0, 0, 38, -4);
-    line(0, 0, 30, 11);
-    pop();
-  }
-
-  drawLateralLine() {
-    push();
-    blendMode(ADD);
-    stroke(80, 225, 255, 110);
-    strokeWeight(1.2);
-    noFill();
-    beginShape();
-    for (let i = 2; i < this.numSegs - 1; i++) {
-      let p = this.segs[i];
-      curveVertex(p.x, p.y);
-    }
-    endShape();
-
-    noStroke();
-    fill(130, 240, 255, 170);
-    for (let i = 3; i < this.numSegs - 2; i += 3) {
-      let p = this.segs[i];
-      ellipse(p.x, p.y, 2.4, 2.4);
-    }
-    blendMode(BLEND);
-    pop();
-  }
-
-  dischargeStun() {
-    let head = this.segs[0];
-    shockwaves.push(new RealisticShockwave(head.x, head.y, 230));
-
-    for (let i = 0; i < 9; i++) {
-      let segIdx = floor(random(0, 6));
-      let p = this.segs[segIdx];
-      let a = random(TWO_PI);
-      let len = random(60, 160);
-      electricLightning.push(new RealisticLightning(p.x, p.y, p.x + cos(a) * len, p.y + sin(a) * len));
-    }
-    triggerDischargeSound();
-  }
-}
-
-class RealisticBarbel {
-  constructor(angOffset, len, joints) {
-    this.angOffset = angOffset;
-    this.len = len;
-    this.joints = joints;
-    this.nodes = [];
-    for (let i = 0; i < joints; i++) this.nodes.push(createVector(0, 0));
-  }
-
-  update(headPos, headAng, vel) {
-    let segL = this.len / this.joints;
-    let baseA = headAng + this.angOffset;
-    this.nodes[0] = headPos.copy();
-
-    let curr = headPos.copy();
-    let sway = sin(frameCount * 0.08 + this.angOffset) * 0.16;
-
-    for (let i = 1; i < this.joints; i++) {
-      let a = baseA + sway * (i / this.joints);
-      curr.x += cos(a) * segL;
-      curr.y += sin(a) * segL;
-      this.nodes[i] = curr.copy();
-    }
-  }
-
-  display() {
-    push();
-    noFill();
-    stroke(90, 195, 235, 160);
-    strokeWeight(1.2);
-    beginShape();
-    for (let n of this.nodes) curveVertex(n.x, n.y);
-    endShape();
-
-    let tip = this.nodes[this.nodes.length - 1];
-    blendMode(ADD);
-    fill(120, 235, 255, 200);
-    noStroke();
-    ellipse(tip.x, tip.y, 2.8, 2.8);
-    blendMode(BLEND);
-    pop();
-  }
-}
-
-// =============================================================================
-// 初級消費者：深海微型冰蝦 (Realistic Shrimp - 取食發光孢子、散發肌肉生物微電)
-// =============================================================================
-class RealisticShrimp {
-  constructor(x, y) {
-    this.pos = createVector(x, y);
-    this.vel = p5.Vector.random2D().mult(0.6);
-    this.consumed = false;
-    this.gutGlow = 0;            // 取食發光苔後的腸道生物螢光
-    this.electricPulseR = 0;     // 游動肌肉產生的毫伏級微電場波紋
-  }
-
-  update(predatorHead, mossPos) {
-    // 【生物鏈進食行為】：主動游向火山岩上的發光苔覓食
-    let toMoss = p5.Vector.sub(mossPos, this.pos);
-    let distMoss = toMoss.mag();
-    if (distMoss > 45) {
-      this.vel.add(toMoss.limit(0.04));
-    } else {
-      // 在苔毯邊緣啃食孢子
-      if (random(1) < 0.09) {
-        this.gutGlow = 1.0;
-        nutrientSparks.push(new NutrientSpark(this.pos.x, this.pos.y, random(-0.5, 0.5), random(-0.5, 0.5), color(200, 90, 255)));
+      for (let j = 0; j < this.radialSegs; j++) {
+        const a = (j / this.radialSegs) * Math.PI * 2;
+        const rx = Math.cos(a) * r * 0.88;
+        const ry = Math.sin(a) * r * 1.12;
+        const vx = p.x + segR.x * rx + segU.x * ry;
+        const vy = p.y + segR.y * rx + segU.y * ry;
+        const vz = p.z + segR.z * rx + segU.z * ry;
+        pos.setXYZ(i * this.radialSegs + j, vx, vy, vz);
       }
     }
+    pos.needsUpdate = true;
+    spPos.needsUpdate = true;
+    this.bodyGeo.computeVertexNormals();
+    this.spineMat.opacity = 0.55 + this.energyAbsorption * 0.45;
+  }
 
-    // 避開頂級捕食者
-    let d = dist(this.pos.x, this.pos.y, predatorHead.x, predatorHead.y);
-    if (d < 110) {
-      let flee = p5.Vector.sub(this.pos, predatorHead).setMag(1.9);
-      this.vel.add(flee);
+  updatePectoralWings(fwd, right) {
+    const baseSeg = this.segs[3];
+    const flap = Math.sin(this.finCycle) * 0.42;
+    const tipLag = Math.sin(this.finCycle - 0.7) * 0.28;
+    const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
+
+    for (let w of this.pectoralWings) {
+      const pos = w.geo.attributes.position;
+      for (let r = 0; r < w.rows; r++) {
+        const vSpan = r / (w.rows - 1); // 0=根部 -> 1=翼尖
+        for (let c = 0; c < w.cols; c++) {
+          const uChord = c / (w.cols - 1); // 0=前緣 -> 1=後緣
+          const spanLen = THREE.MathUtils.lerp(0.18, 0.96, vSpan) * Math.sin(uChord * Math.PI * 0.82 + 0.25);
+          const sweepBack = vSpan * 0.45 + (uChord - 0.35) * 0.65;
+          const lift = Math.sin(vSpan * Math.PI * 0.5) * (flap * (1 - vSpan * 0.4) + tipLag * vSpan) * 0.55;
+
+          const idx = r * w.cols + c;
+          const px = baseSeg.x + right.x * w.side * (0.14 + spanLen) - fwd.x * sweepBack + up.x * lift;
+          const py = baseSeg.y + right.y * w.side * (0.14 + spanLen) - fwd.y * sweepBack + up.y * lift;
+          const pz = baseSeg.z + right.z * w.side * (0.14 + spanLen) - fwd.z * sweepBack + up.z * lift;
+          pos.setXYZ(idx, px, py, pz);
+        }
+      }
+      pos.needsUpdate = true;
+      w.geo.computeVertexNormals();
+    }
+  }
+
+  updateHeadAndBarbels(fwd, right) {
+    const head = this.segs[0];
+    const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
+
+    this.neuroCore.position.copy(head).addScaledVector(fwd, 0.02);
+    this.neuroCore.material.opacity = this.state === 'HUNT' || this.state === 'STRIKE' ? 0.9 : 0.45;
+
+    // 羅倫氏壺腹微孔分布於前吻
+    const pPos = this.poreGeo.attributes.position;
+    for (let i = 0; i < this.poreCount; i++) {
+      const u = (i / (this.poreCount - 1) - 0.5) * 1.4;
+      const v = ((i % 3) - 1) * 0.08;
+      const px = head.x + fwd.x * 0.22 + right.x * u * 0.14 + up.x * v;
+      const py = head.y + fwd.y * 0.22 + right.y * u * 0.14 + up.y * v;
+      const pz = head.z + fwd.z * 0.22 + right.z * u * 0.14 + up.z * v;
+      pPos.setXYZ(i, px, py, pz);
+    }
+    pPos.needsUpdate = true;
+    this.poreMat.opacity = this.state === 'HUNT' ? 0.95 : 0.45;
+
+    // 電感觸鬚水體慣性追蹤
+    for (let b of this.barbels) {
+      const segL = b.len / (b.joints - 1);
+      const anchor = head.clone().addScaledVector(fwd, 0.15).addScaledVector(right, Math.sin(b.ang) * 0.14);
+      b.nodes[0].copy(anchor);
+
+      const pos = b.geo.attributes.position;
+      pos.setXYZ(0, anchor.x, anchor.y, anchor.z);
+
+      for (let i = 1; i < b.joints; i++) {
+        const prev = b.nodes[i - 1];
+        const curr = b.nodes[i];
+        const sway = Math.sin(clock.elapsedTime * 3.5 + b.ang * 4 - i * 0.5) * 0.22;
+        const idealDir = fwd
+          .clone()
+          .addScaledVector(right, Math.sin(b.ang + sway) * 0.7)
+          .addScaledVector(up, Math.cos(clock.elapsedTime * 2 + i) * 0.15)
+          .normalize();
+        const targetPos = prev.clone().addScaledVector(idealDir, segL);
+        curr.lerp(targetPos, 0.28);
+        const diff = curr.clone().sub(prev);
+        if (diff.lengthSq() > 0.00001) {
+          diff.normalize().multiplyScalar(segL);
+          curr.copy(prev).add(diff);
+        }
+        pos.setXYZ(i, curr.x, curr.y, curr.z);
+      }
+      pos.needsUpdate = true;
+      b.tipSprite.position.copy(b.nodes[b.joints - 1]);
     }
 
-    this.vel.limit(1.4);
+    // 電感追蹤漣漪
+    if (this.state === 'HUNT' && this.stalkingTarget) {
+      this.radarRing.position.copy(head).addScaledVector(fwd, 0.35);
+      this.radarRing.lookAt(this.stalkingTarget.pos);
+      const s = 0.6 + ((clock.elapsedTime * 2.4) % 2.2);
+      this.radarRing.scale.setScalar(s);
+      this.radarRing.material.opacity = THREE.MathUtils.mapLinear(s, 0.6, 2.8, 0.65, 0);
+    } else {
+      this.radarRing.material.opacity = 0;
+    }
+  }
+
+  dischargeStun(silent = false) {
+    const head = this.segs[0];
+    shockwaves.push(new Shockwave3D(head));
+    for (let i = 0; i < 6; i++) {
+      const seg = this.segs[Math.floor(Math.random() * 6)];
+      const end = seg.clone().add(
+        new THREE.Vector3(
+          THREE.MathUtils.randFloat(-1.6, 1.6),
+          THREE.MathUtils.randFloat(-1.2, 1.2),
+          THREE.MathUtils.randFloat(-1.6, 1.6)
+        )
+      );
+      lightningArcs.push(new Lightning3D(seg, end));
+    }
+    if (!silent) triggerDischargeSound();
+  }
+}
+
+class Shockwave3D {
+  constructor(origin) {
+    this.life = 1.0;
+    const geo = new THREE.SphereGeometry(0.35, 20, 16);
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x7ae8ff,
+      transparent: true,
+      opacity: 0.42,
+      wireframe: true,
+      blending: THREE.AdditiveBlending
+    });
+    this.mesh = new THREE.Mesh(geo, mat);
+    this.mesh.position.copy(origin);
+    scene.add(this.mesh);
+  }
+
+  update(dt) {
+    this.life -= dt * 1.45;
+    const s = 1 + (1 - this.life) * 6.5;
+    this.mesh.scale.setScalar(s);
+    this.mesh.material.opacity = Math.max(0, this.life * 0.38);
+    return this.life > 0;
+  }
+
+  dispose() {
+    scene.remove(this.mesh);
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
+}
+
+class Lightning3D {
+  constructor(start, end) {
+    this.life = 1.0;
+    const pts = [];
+    const steps = 8;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const p = new THREE.Vector3().lerpVectors(start, end, t);
+      if (i > 0 && i < steps) {
+        p.x += THREE.MathUtils.randFloat(-0.22, 0.22);
+        p.y += THREE.MathUtils.randFloat(-0.22, 0.22);
+        p.z += THREE.MathUtils.randFloat(-0.22, 0.22);
+      }
+      pts.push(p);
+    }
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const mat = new THREE.LineBasicMaterial({
+      color: 0xbef6ff,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending
+    });
+    this.line = new THREE.Line(geo, mat);
+    scene.add(this.line);
+  }
+
+  update(dt) {
+    this.life -= dt * 3.8;
+    this.line.material.opacity = Math.max(0, this.life);
+    return this.life > 0;
+  }
+
+  dispose() {
+    scene.remove(this.line);
+    this.line.geometry.dispose();
+    this.line.material.dispose();
+  }
+}
+
+// =============================================================================
+// 初級消費者：3D 半透明微型冰蝦 (MicroShrimp3D)
+// =============================================================================
+class MicroShrimp3D {
+  constructor(x, y, z) {
+    this.pos = new THREE.Vector3(x, y, z);
+    this.vel = new THREE.Vector3(
+      THREE.MathUtils.randFloat(-0.015, 0.015),
+      THREE.MathUtils.randFloat(-0.008, 0.008),
+      THREE.MathUtils.randFloat(-0.015, 0.015)
+    );
+    this.consumed = false;
+    this.gutGlow = 0;
+    this.strokePhase = Math.random() * Math.PI * 2;
+    this.pulseR = 0;
+
+    this.group = new THREE.Group();
+
+    const shellMat = new THREE.MeshPhysicalMaterial({
+      color: 0x8ef2e6,
+      emissive: 0x195e5c,
+      emissiveIntensity: 0.45,
+      roughness: 0.15,
+      transparent: true,
+      opacity: 0.65
+    });
+
+    // 3 節半透明幾丁質節肢
+    const segSizes = [0.048, 0.038, 0.028];
+    segSizes.forEach((sz, idx) => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(sz, 8, 8), shellMat);
+      m.scale.set(1.5, 0.85, 0.85);
+      m.position.x = -idx * 0.055;
+      this.group.add(m);
+    });
+
+    // 腹腔紫金發光點
+    this.gutMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.032, 6, 6),
+      new THREE.MeshBasicMaterial({
+        color: 0xd97cff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending
+      })
+    );
+    this.group.add(this.gutMesh);
+
+    // 肌肉收縮產生的生物電場漣漪環
+    this.pulseRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.08, 0.095, 20),
+      new THREE.MeshBasicMaterial({
+        color: 0x52f2dc,
+        transparent: true,
+        opacity: 0.4,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending
+      })
+    );
+    this.pulseRing.rotation.x = Math.PI / 2;
+    this.group.add(this.pulseRing);
+
+    scene.add(this.group);
+  }
+
+  update(dt, predatorHead, mossPos) {
+    this.strokePhase += dt * 7.5;
+    const isBurst = Math.sin(this.strokePhase) > 0.82;
+
+    // 游向發光苔覓食
+    const toMoss = mossPos.clone().add(new THREE.Vector3(0, 0.65, 0)).sub(this.pos);
+    if (toMoss.length() > 1.2) {
+      this.vel.addScaledVector(toMoss.normalize(), isBurst ? 0.0022 : 0.0006);
+    } else if (Math.random() < 0.04) {
+      this.gutGlow = 1.0;
+    }
+
+    // 避開電感魚
+    const dPred = this.pos.distanceTo(predatorHead);
+    if (dPred < 2.2) {
+      const flee = this.pos.clone().sub(predatorHead).normalize();
+      this.vel.addScaledVector(flee, 0.005);
+    }
+
+    this.vel.multiplyScalar(isBurst ? 1.04 : 0.975);
+    this.vel.clampLength(0, 0.032);
     this.pos.add(this.vel);
 
-    if (this.gutGlow > 0) this.gutGlow -= 0.015;
+    // 邊界限制於暗河水層
+    const floorY = getSeabedHeight(this.pos.x, this.pos.z) + 0.35;
+    const ceilY = getIceCeilingHeight(this.pos.x, this.pos.z) - 0.45;
+    this.pos.y = THREE.MathUtils.clamp(this.pos.y, floorY, ceilY);
 
-    // 肌肉收縮持續產生微弱電位擴散
-    this.electricPulseR += 0.8;
-    if (this.electricPulseR > 28) this.electricPulseR = 0;
+    if (this.gutGlow > 0) this.gutGlow = Math.max(0, this.gutGlow - dt * 0.45);
+    this.gutMesh.material.opacity = this.gutGlow * 0.85;
+
+    this.pulseR += dt * (isBurst ? 1.8 : 0.9);
+    if (this.pulseR > 1.6) this.pulseR = 0;
+    this.pulseRing.scale.setScalar(1 + this.pulseR * 3.0);
+    this.pulseRing.material.opacity = THREE.MathUtils.mapLinear(this.pulseR, 0, 1.6, 0.42, 0);
+
+    this.group.position.copy(this.pos);
+    if (this.vel.lengthSq() > 0.00001) {
+      const lookTarget = this.pos.clone().add(this.vel);
+      this.group.lookAt(lookTarget);
+      this.group.rotateY(-Math.PI / 2);
+    }
   }
 
-  display() {
-    push();
-    let ang = this.vel.heading();
-
-    // 冰蝦肌肉運動產生之微弱生物電場漣漪 (電感魚以此定位，具體可視化)
-    blendMode(ADD);
-    let epAlpha = map(this.electricPulseR, 0, 28, 90, 0);
-    stroke(80, 240, 220, epAlpha);
-    strokeWeight(0.8);
-    noFill();
-    ellipse(this.pos.x, this.pos.y, this.electricPulseR * 2, this.electricPulseR * 1.5);
-    blendMode(BLEND);
-
-    translate(this.pos.x, this.pos.y);
-    rotate(ang);
-
-    // 半透明幾丁質甲殼
-    noStroke();
-    fill(130, 225, 215, 160);
-    ellipse(0, 0, 7.5, 3.8);
-
-    // 取食發光苔孢子後的腹腔紫金螢光 (食物鏈傳遞機能)
-    if (this.gutGlow > 0) {
-      blendMode(ADD);
-      fill(220, 110, 255, this.gutGlow * 220);
-      ellipse(0, 0, 4.5, 2.2);
-      blendMode(BLEND);
-    }
-
-    stroke(170, 250, 235, 130);
-    strokeWeight(0.6);
-    line(3, -1, 9, -4.5);
-    line(3, 1, 9, 4.5);
-    pop();
+  dispose() {
+    scene.remove(this.group);
   }
 }
 
 // =============================================================================
-// 深海有機雪 (Realistic Marine Snow - 分解沉積物質回歸循環)
+// 3D 深海有機雪 (MarineSnow3D - 達成閉環沉積感)
 // =============================================================================
-class RealisticMarineSnow {
+class MarineSnow3D {
+  constructor(count) {
+    this.count = Math.max(count, 520);
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = THREE.MathUtils.randFloat(-12, 12);
+      pos[i * 3 + 1] = THREE.MathUtils.randFloat(-2.8, 2.5);
+      pos[i * 3 + 2] = THREE.MathUtils.randFloat(-8, 8);
+    }
+    this.geo = new THREE.BufferGeometry();
+    this.geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      size: 0.085,
+      color: 0xa6d2e8,
+      transparent: true,
+      opacity: 0.42,
+      map: glowTexture,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    this.points = new THREE.Points(this.geo, mat);
+  }
+
+  update(dt) {
+    const pos = this.geo.attributes.position;
+    const t = clock.elapsedTime;
+    for (let i = 0; i < this.count; i++) {
+      let x = pos.getX(i) + Math.sin(t * 0.4 + i) * 0.002;
+      let y = pos.getY(i) - dt * 0.12;
+      let z = pos.getZ(i);
+      if (y < -3.0) {
+        y = 2.5;
+        x = THREE.MathUtils.randFloat(-12, 12);
+      }
+      pos.setXYZ(i, x, y, z);
+    }
+    pos.needsUpdate = true;
+  }
+}
+
+// =============================================================================
+// 3D 食物鏈能量光流可視化 (FoodChainVisualizer3D)
+// =============================================================================
+class FoodChainVisualizer3D {
   constructor() {
-    this.x = random(width);
-    this.y = random(height);
-    this.z = random(0.2, 1.0);
-    this.size = map(this.z, 0.2, 1.0, 1.2, 3.4);
-    this.speed = map(this.z, 0.2, 1.0, 0.15, 0.55);
-    this.alpha = map(this.z, 0.2, 1.0, 40, 130);
+    this.group = new THREE.Group();
+    this.group.visible = false;
+    this.links = [];
+
+    const colors = [0xff8c3a, 0xc066ff, 0x56f0d8, 0x70d8ff];
+    for (let i = 0; i < 4; i++) {
+      const geo = new THREE.BufferGeometry();
+      const mat = new THREE.LineBasicMaterial({
+        color: colors[i],
+        transparent: true,
+        opacity: 0.65,
+        blending: THREE.AdditiveBlending
+      });
+      const line = new THREE.Line(geo, mat);
+      const photon = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowTexture,
+          color: colors[i],
+          transparent: true,
+          opacity: 0.95,
+          blending: THREE.AdditiveBlending
+        })
+      );
+      photon.scale.setScalar(0.24);
+      this.group.add(line);
+      this.group.add(photon);
+      this.links.push({ line, photon, offset: i * 0.25 });
+    }
   }
 
-  update(fishHead) {
-    this.y += this.speed;
-    this.x += sin(this.y * 0.02 + frameCount * 0.02) * 0.25;
+  update(ventPos, mossPos, shrimpList, fishHead) {
+    this.group.visible = showFoodChain && appState === 'SIMULATION';
+    if (!this.group.visible) return;
 
-    let d = dist(this.x, this.y, fishHead.x, fishHead.y);
-    if (d < 85) {
-      let pushVec = createVector(this.x - fishHead.x, this.y - fishHead.y).setMag(1.2);
-      this.x += pushVec.x;
-      this.y += pushVec.y;
-    }
+    const sPos = shrimpList.length > 0 ? shrimpList[0].pos : mossPos.clone().add(new THREE.Vector3(-0.8, 0.8, 0.4));
+    const riftPos = new THREE.Vector3(-1.2, getSeabedHeight(-1.2, 0.5) + 0.1, 0.5);
 
-    if (this.y > height) {
-      this.y = 0;
-      this.x = random(width);
-    }
-  }
+    const pairs = [
+      [ventPos, mossPos.clone().add(new THREE.Vector3(0, 0.45, 0))],
+      [mossPos.clone().add(new THREE.Vector3(0, 0.55, 0)), sPos],
+      [sPos, fishHead],
+      [fishHead, riftPos]
+    ];
 
-  display() {
-    noStroke();
-    fill(190, 225, 245, this.alpha);
-    ellipse(this.x, this.y, this.size, this.size);
+    const tBase = clock.elapsedTime * 0.45;
+    pairs.forEach(([a, b], i) => {
+      const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+      mid.y += 0.55;
+      const curve = new THREE.CatmullRomCurve3([a, mid, b]);
+      this.links[i].line.geometry.setFromPoints(curve.getPoints(24));
+      const u = (tBase + this.links[i].offset) % 1.0;
+      this.links[i].photon.position.copy(curve.getPoint(u));
+    });
   }
 }
 
 // =============================================================================
-// 生物放電閃電與震波
+// 3D 起源序幕：流浪行星彈射與冰封史詩 (CosmicPrologue3D)
 // =============================================================================
-class RealisticShockwave {
-  constructor(x, y, maxR) {
-    this.x = x;
-    this.y = y;
-    this.r = 10;
-    this.maxR = maxR;
-    this.dead = false;
-  }
+class CosmicPrologue3D {
+  constructor() {
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x020307);
+    this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 150);
+    this.camera.position.set(0, 6.5, 14);
+    this.camera.lookAt(0, 0, 0);
+    this.timer = 0;
 
-  update() {
-    this.r += 9.5;
-    if (this.r >= this.maxR) this.dead = true;
-  }
-
-  display() {
-    push();
-    blendMode(ADD);
-    let a = map(this.r, 10, this.maxR, 230, 0);
-    noFill();
-    stroke(110, 230, 255, a);
-    strokeWeight(2);
-    ellipse(this.x, this.y, this.r * 2, this.r * 1.8);
-    blendMode(BLEND);
-    pop();
-  }
-}
-
-class RealisticLightning {
-  constructor(x1, y1, x2, y2) {
-    this.pts = [];
-    let d = dist(x1, y1, x2, y2);
-    let steps = max(4, floor(d / 12));
-    for (let i = 0; i <= steps; i++) {
-      let t = i / steps;
-      let px = lerp(x1, x2, t) + (i > 0 && i < steps ? random(-8, 8) : 0);
-      let py = lerp(y1, y2, t) + (i > 0 && i < steps ? random(-8, 8) : 0);
-      this.pts.push(createVector(px, py));
+    // 星空
+    const stPos = new Float32Array(600 * 3);
+    for (let i = 0; i < 600; i++) {
+      stPos[i * 3] = THREE.MathUtils.randFloat(-45, 45);
+      stPos[i * 3 + 1] = THREE.MathUtils.randFloat(-25, 25);
+      stPos[i * 3 + 2] = THREE.MathUtils.randFloat(-45, -8);
     }
-    this.life = 7;
+    const stGeo = new THREE.BufferGeometry();
+    stGeo.setAttribute('position', new THREE.BufferAttribute(stPos, 3));
+    this.scene.add(new THREE.Points(stGeo, new THREE.PointsMaterial({ size: 0.14, color: 0xcce8ff })));
+
+    // 太陽
+    this.sun = new THREE.Mesh(
+      new THREE.SphereGeometry(1.1, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0xffb347 })
+    );
+    this.sun.position.set(-4.2, 0.2, -2);
+    this.scene.add(this.sun);
+    const sunLight = new THREE.PointLight(0xffcb78, 3.2, 40);
+    sunLight.position.copy(this.sun.position);
+    this.scene.add(sunLight);
+    this.scene.add(new THREE.AmbientLight(0x1f2d40, 0.7));
+
+    // 地球
+    this.earthMat = new THREE.MeshStandardMaterial({
+      color: 0x3b96e0,
+      emissive: 0x0a253d,
+      roughness: 0.55
+    });
+    this.earth = new THREE.Mesh(new THREE.SphereGeometry(0.45, 24, 24), this.earthMat);
+    this.scene.add(this.earth);
+
+    // 外來暗巨行星
+    this.rogue = new THREE.Mesh(
+      new THREE.SphereGeometry(1.35, 24, 24),
+      new THREE.MeshStandardMaterial({ color: 0x261224, emissive: 0x5c183c, emissiveIntensity: 0.45, roughness: 0.85 })
+    );
+    this.scene.add(this.rogue);
   }
 
-  update() { this.life--; }
-  get dead() { return this.life <= 0; }
+  reset() {
+    this.timer = 0;
+    this.earthMat.color.setHex(0x3b96e0);
+    this.earthMat.emissive.setHex(0x0a253d);
+  }
 
-  display() {
-    push();
-    blendMode(ADD);
-    stroke(215, 245, 255, 230);
-    strokeWeight(1.6);
-    noFill();
-    beginShape();
-    for (let p of this.pts) vertex(p.x, p.y);
-    endShape();
-    blendMode(BLEND);
-    pop();
+  update(dt) {
+    this.timer += dt;
+    const t = this.timer;
+
+    if (t < 3.0) {
+      // 太陽系和平繞行
+      const a = t * 1.4;
+      this.earth.position.set(-4.2 + Math.cos(a) * 3.2, 0.2, -2 + Math.sin(a) * 3.2);
+      this.rogue.position.set(16 - t * 3.8, 1.2, 2);
+    } else if (t < 7.0) {
+      // 引力彈射拋離太陽系
+      const p = (t - 3.0) / 4.0;
+      this.rogue.position.set(4.6 - p * 12, 1.2 - p * 1.5, 2 - p * 4);
+      this.earth.position.set(-1.0 + p * 8.5, 0.2 - p * 0.8, 0.6 + p * 3.8);
+      // 逐漸冰封成氮冰藍白球
+      this.earthMat.color.lerp(new THREE.Color(0xc2ecff), dt * 0.7);
+      this.earthMat.emissive.lerp(new THREE.Color(0x1b4560), dt * 0.7);
+    } else if (t < 9.5) {
+      const p = (t - 7.0) / 2.5;
+      this.camera.position.lerpVectors(new THREE.Vector3(0, 6.5, 14), new THREE.Vector3(7.5, -0.4, 5.2), p * 0.35);
+      this.camera.lookAt(this.earth.position);
+    } else {
+      endCosmicPrologue();
+    }
   }
 }
 
 // =============================================================================
-// Web Audio 純程式音效合成
+// 相機視角切換 & 互動控制
+// =============================================================================
+function setTargetCameraView(mode) {
+  cameraMode = mode;
+  camTransition.active = true;
+  camTransition.progress = 0;
+
+  if (mode === 'DUAL') {
+    camTransition.targetPos.set(0, 1.35, 11.4);
+    camTransition.targetLook.set(0.4, 0.3, 0);
+  } else if (mode === 'SUBTERRANEAN') {
+    camTransition.targetPos.set(-1.6, -0.4, 5.8);
+    camTransition.targetLook.set(1.2, -1.25, 0.2);
+  } else if (mode === 'SURFACE') {
+    camTransition.targetPos.set(0, 5.4, 11.8);
+    camTransition.targetLook.set(0, 7.2, -6.0);
+  }
+}
+
+function startCosmicPrologue() {
+  prologue3D.reset();
+  prologue3D.camera.position.set(0, 6.5, 14);
+  prologue3D.camera.lookAt(0, 0, 0);
+  appState = 'PROLOGUE';
+  const skipBtn = document.getElementById('btn-skip-prologue');
+  if (skipBtn) skipBtn.classList.add('visible');
+}
+
+function endCosmicPrologue() {
+  appState = 'SIMULATION';
+  const skipBtn = document.getElementById('btn-skip-prologue');
+  if (skipBtn) skipBtn.classList.remove('visible');
+}
+
+function onPointerDown(e) {
+  pointerDownPos.x = e.clientX;
+  pointerDownPos.y = e.clientY;
+}
+
+function onPointerUp(e) {
+  if (appState !== 'SIMULATION') return;
+  const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+  if (moveDist > 6) return; // 拖曳旋轉不投餵
+
+  pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointerNDC, camera);
+
+  // 與暗河中央水平面交會產生新微型冰蝦
+  const waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.6);
+  const hit = new THREE.Vector3();
+  if (raycaster.ray.intersectPlane(waterPlane, hit)) {
+    const sx = THREE.MathUtils.clamp(hit.x, -5.5, 5.5);
+    const sz = THREE.MathUtils.clamp(hit.z, -4.5, 4.5);
+    const floorY = getSeabedHeight(sx, sz) + 0.45;
+    shrimps.push(new MicroShrimp3D(sx, Math.max(floorY, hit.y), sz));
+  }
+}
+
+function onWindowResize() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  if (prologue3D) {
+    prologue3D.camera.aspect = w / h;
+    prologue3D.camera.updateProjectionMatrix();
+  }
+  renderer.setSize(w, h);
+}
+
+// =============================================================================
+// Web Audio 深海聲納合成系統
 // =============================================================================
 function initAudio() {
-  if (audioCtx) return;
-  try {
+  if (!audioCtx) {
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     audioCtx = new AudioContext();
 
@@ -1802,7 +1928,7 @@ function initAudio() {
     droneGain = audioCtx.createGain();
     droneOsc.type = 'sine';
     droneOsc.frequency.setValueAtTime(48, audioCtx.currentTime);
-    droneGain.gain.setValueAtTime(soundEnabled ? 0.08 : 0, audioCtx.currentTime);
+    droneGain.gain.setValueAtTime(0, audioCtx.currentTime);
     droneOsc.connect(droneGain);
     droneGain.connect(audioCtx.destination);
     droneOsc.start();
@@ -1811,82 +1937,851 @@ function initAudio() {
     electricGain = audioCtx.createGain();
     electricOsc.type = 'triangle';
     electricOsc.frequency.setValueAtTime(240, audioCtx.currentTime);
-    electricGain.gain.setValueAtTime(soundEnabled ? 0.03 : 0, audioCtx.currentTime);
+    electricGain.gain.setValueAtTime(0, audioCtx.currentTime);
     electricOsc.connect(electricGain);
     electricGain.connect(audioCtx.destination);
     electricOsc.start();
-  } catch(e) {}
+  }
 }
 
 function toggleAudio() {
+  initAudio();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
   soundEnabled = !soundEnabled;
-  if (!audioCtx) initAudio();
-  if (audioCtx) {
-    let now = audioCtx.currentTime;
-    if (droneGain) droneGain.gain.setTargetAtTime(soundEnabled ? 0.08 : 0, now, 0.05);
-    if (electricGain) electricGain.gain.setTargetAtTime(soundEnabled ? 0.03 : 0, now, 0.05);
+  const now = audioCtx.currentTime;
+  if (soundEnabled) {
+    droneGain.gain.linearRampToValueAtTime(0.055, now + 0.5);
+    electricGain.gain.linearRampToValueAtTime(0.015, now + 0.5);
+  } else {
+    droneGain.gain.linearRampToValueAtTime(0, now + 0.3);
+    electricGain.gain.linearRampToValueAtTime(0, now + 0.3);
   }
   return soundEnabled;
 }
 
-function updateAudioSynthesis() {
-  if (!audioCtx || !soundEnabled || !electricOsc) return;
-  let freq = electricFish.state === 'STRIKE' ? 440 : (electricFish.metabolicMode === 'LOW' ? 220 : 320);
-  electricOsc.frequency.setTargetAtTime(freq, audioCtx.currentTime, 0.05);
-}
-
 function triggerDischargeSound() {
-  if (!audioCtx || !soundEnabled) return;
-  try {
-    let now = audioCtx.currentTime;
-    let zap = audioCtx.createOscillator();
-    let zapG = audioCtx.createGain();
-    zap.type = 'sawtooth';
-    zap.frequency.setValueAtTime(780, now);
-    zap.frequency.exponentialRampToValueAtTime(70, now + 0.25);
-    zapG.gain.setValueAtTime(0.2, now);
-    zapG.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-    zap.connect(zapG);
-    zapG.connect(audioCtx.destination);
-    zap.start(now);
-    zap.stop(now + 0.26);
-  } catch(e) {}
+  if (!soundEnabled || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(860, now);
+  osc.frequency.exponentialRampToValueAtTime(90, now + 0.25);
+  gain.gain.setValueAtTime(0.09, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + 0.27);
 }
 
 function triggerSporeSound() {
-  if (!audioCtx || !soundEnabled) return;
-  try {
-    let now = audioCtx.currentTime;
-    let bufSize = audioCtx.sampleRate * 0.35;
-    let buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
-    let data = buf.getChannelData(0);
-    for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
-
-    let noise = audioCtx.createBufferSource();
-    noise.buffer = buf;
-    let filter = audioCtx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1200, now);
-    filter.frequency.exponentialRampToValueAtTime(250, now + 0.3);
-
-    let g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.18, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-
-    noise.connect(filter);
-    filter.connect(g);
-    g.connect(audioCtx.destination);
-    noise.start(now);
-  } catch(e) {}
+  if (!soundEnabled || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(520, now);
+  osc.frequency.exponentialRampToValueAtTime(1180, now + 0.32);
+  gain.gain.setValueAtTime(0.04, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + 0.36);
 }
 
-function mousePressed() {
-  initAudio();
+// =============================================================================
+// 主動畫迴圈
+// =============================================================================
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
   if (appState === 'PROLOGUE') {
-    cosmicPrologue.finishPrologue();
-  } else {
-    if (worldMode === 'SUBTERRANEAN') {
-      shrimps.push(new RealisticShrimp(mouseX, mouseY));
+    prologue3D.update(dt);
+    renderer.render(prologue3D.scene, prologue3D.camera);
+    return;
+  }
+
+  // 平滑視角切換動畫
+  if (camTransition.active) {
+    camTransition.progress += dt * 1.4;
+    camera.position.lerp(camTransition.targetPos, 0.075);
+    controls.target.lerp(camTransition.targetLook, 0.075);
+    if (
+      camera.position.distanceTo(camTransition.targetPos) < 0.05 &&
+      controls.target.distanceTo(camTransition.targetLook) < 0.05
+    ) {
+      camTransition.active = false;
     }
   }
+  controls.update();
+
+  // 依據相機高度動態調整霧濃度：地表極光視角時散霧更清澈
+  const targetFog = camera.position.y > 3.2 ? 0.015 : 0.036;
+  abyssalFog.density = THREE.MathUtils.lerp(abyssalFog.density, targetFog, 0.05);
+
+  if (auroraMat) {
+    auroraMat.uniforms.uTime.value = clock.elapsedTime;
+    auroraMat.uniforms.uHeat.value = THREE.MathUtils.mapLinear(ventTemp, 100, 280, 0.25, 0.9);
+  }
+
+  // 更新熱液系統、發光苔、卵鞘
+  hydrothermalSystem.update(dt, ventTemp);
+  mossColony.update(dt, ventTemp);
+  eggNest.update();
+
+  // 更新冰蝦群落
+  for (let i = shrimps.length - 1; i >= 0; i--) {
+    const s = shrimps[i];
+    s.update(dt, electricFish.segs[0], mossColony.center);
+    if (s.consumed) {
+      s.dispose();
+      shrimps.splice(i, 1);
+      if (shrimps.length < 10) {
+        shrimps.push(
+          new MicroShrimp3D(
+            THREE.MathUtils.randFloat(0.2, 4.2),
+            THREE.MathUtils.randFloat(-2.0, 0.5),
+            THREE.MathUtils.randFloat(-2.0, 2.0)
+          )
+        );
+      }
+    }
+  }
+
+  // 更新電感魚
+  electricFish.sense(shrimps, eggNest);
+  electricFish.update(dt);
+
+  // 更新深海雪與臨時粒子
+  marineSnow.update(dt);
+
+  for (let i = sporeBursts.length - 1; i >= 0; i--) {
+    if (!sporeBursts[i].update(dt)) {
+      sporeBursts[i].dispose();
+      sporeBursts.splice(i, 1);
+    }
+  }
+  for (let i = shockwaves.length - 1; i >= 0; i--) {
+    if (!shockwaves[i].update(dt)) {
+      shockwaves[i].dispose();
+      shockwaves.splice(i, 1);
+    }
+  }
+  for (let i = lightningArcs.length - 1; i >= 0; i--) {
+    if (!lightningArcs[i].update(dt)) {
+      lightningArcs[i].dispose();
+      lightningArcs.splice(i, 1);
+    }
+  }
+
+  foodChain3D.update(hydrothermalSystem.mainOrifice, mossColony.center, shrimps, electricFish.segs[0]);
+
+  if (soundEnabled && audioCtx && electricOsc) {
+    const freq = electricFish.state === 'STRIKE' ? 420 : electricFish.state === 'HUNT' ? 300 : 240;
+    electricOsc.frequency.setTargetAtTime(freq, audioCtx.currentTime, 0.1);
+  }
+
+  renderer.render(scene, camera);
 }
+
+// 啟動系統
+initScene();
+animate();
+
+function enhanceSceneAndFish() {
+  if (typeof scene === "undefined" || !scene) return;
+
+  // A. 水波光影 (水下焦散光斑層) + 流動水流感 + 多層深海雪
+  if (!scene._deepSeaLayersAdded) {
+    scene._deepSeaLayersAdded = true;
+
+    if (typeof abyssalFog !== "undefined" && abyssalFog) {
+      abyssalFog.color.setHex(0x092234);
+      abyssalFog.density = 0.022;
+    }
+
+    const topCausticLight = new THREE.PointLight(0x66e0ff, 2.8, 24);
+    topCausticLight.position.set(-1.2, 1.8, 2.2);
+    scene.add(topCausticLight);
+    scene._topCausticLight = topCausticLight;
+
+    // 水波光影網格（隨時間產生水下波紋光斑）
+    const causticCanvas = document.createElement("canvas");
+    causticCanvas.width = 256;
+    causticCanvas.height = 256;
+    const cCtx = causticCanvas.getContext("2d");
+    const cTex = new THREE.CanvasTexture(causticCanvas);
+    cTex.wrapS = THREE.RepeatWrapping;
+    cTex.wrapT = THREE.RepeatWrapping;
+    cTex.repeat.set(4, 4);
+
+    const causticGeo = new THREE.PlaneGeometry(28, 28, 32, 32);
+    causticGeo.rotateX(-Math.PI / 2);
+    const causticMat = new THREE.MeshBasicMaterial({
+      map: cTex,
+      color: 0x6ae4ff,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const causticPlane = new THREE.Mesh(causticGeo, causticMat);
+    const floorBase = typeof getSeabedHeight === "function" ? getSeabedHeight(0, 0) : -3.15;
+    causticPlane.position.set(0, floorBase + 0.08, 0);
+    scene.add(causticPlane);
+    scene._causticCtx = cCtx;
+    scene._causticTex = cTex;
+    scene._causticCanvas = causticCanvas;
+
+    // 流動水感絲線（分層呈現海流漂移與漩渦感）
+    const streamCount = 42;
+    const streams = [];
+    for (let i = 0; i < streamCount; i++) {
+      const pts = [];
+      const baseX = THREE.MathUtils.randFloat(-8.0, 8.0);
+      const baseY = THREE.MathUtils.randFloat(-2.5, 2.3);
+      const baseZ = THREE.MathUtils.randFloat(-5.0, 3.8);
+      const len = THREE.MathUtils.randFloat(1.2, 2.9);
+      for (let k = 0; k < 9; k++) {
+        const u = k / 8;
+        pts.push(new THREE.Vector3(baseX + u * len, baseY + Math.sin(u * Math.PI * 2) * 0.08, baseZ));
+      }
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      const mat = new THREE.LineBasicMaterial({
+        color: i % 3 === 0 ? 0x8beeff : (i % 2 === 0 ? 0x56d8ff : 0xb5f5ff),
+        transparent: true,
+        opacity: 0.25,
+        blending: THREE.AdditiveBlending
+      });
+      const line = new THREE.Line(geo, mat);
+      scene.add(line);
+      streams.push({
+        line,
+        baseX,
+        baseY,
+        baseZ,
+        len,
+        speed: THREE.MathUtils.randFloat(0.45, 1.25),
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+    scene._waterStreams = streams;
+
+    // 多層深海雪：前景較大慢飄、背景細密沈降，建立景深層次
+    const snowLayers = [];
+    const layerConfigs = [
+      { count: 160, size: 0.12, opacity: 0.55, fallSpeed: 0.09, color: 0xcbeeff },
+      { count: 260, size: 0.055, opacity: 0.36, fallSpeed: 0.16, color: 0x8ad4f5 }
+    ];
+    layerConfigs.forEach((cfg, lIdx) => {
+      const pos = new Float32Array(cfg.count * 3);
+      for (let i = 0; i < cfg.count; i++) {
+        pos[i * 3] = THREE.MathUtils.randFloat(-11, 11);
+        pos[i * 3 + 1] = THREE.MathUtils.randFloat(-2.8, 2.5);
+        pos[i * 3 + 2] = THREE.MathUtils.randFloat(-7, 6);
+      }
+      const sGeo = new THREE.BufferGeometry();
+      sGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      const sMat = new THREE.PointsMaterial({
+        size: cfg.size,
+        color: cfg.color,
+        transparent: true,
+        opacity: cfg.opacity,
+        map: typeof glowTexture !== "undefined" ? glowTexture : null,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const ptsObj = new THREE.Points(sGeo, sMat);
+      scene.add(ptsObj);
+      snowLayers.push({ ptsObj, geo: sGeo, count: cfg.count, fallSpeed: cfg.fallSpeed, layerIdx: lIdx });
+    });
+    scene._extraSnowLayers = snowLayers;
+  }
+
+  // B. 電感魚放大 + 鮮艷色彩 + 寫實鱗片 + 鋸齒分叉閃電
+  if (typeof electricFish === "undefined" || !electricFish || electricFish._enhanced) return;
+  electricFish._enhanced = true;
+  electricFish._stunBoost = 0;
+
+  const fishScaleFactor = 1.45;
+  electricFish.segLen *= fishScaleFactor;
+  for (let i = 0; i < electricFish.radii.length; i++) {
+    electricFish.radii[i] *= fishScaleFactor;
+  }
+  if (electricFish.bodyMesh && electricFish.bodyMesh.material) {
+    electricFish.bodyMesh.material.color.setHex(0x2ecaff);
+    electricFish.bodyMesh.material.emissive.setHex(0x14649c);
+    electricFish.bodyMesh.material.emissiveIntensity = 1.05;
+    electricFish.bodyMesh.material.opacity = 0.55;
+  }
+  if (electricFish.pectoralWings) {
+    electricFish.pectoralWings.forEach((w) => {
+      const pos = w.geo.attributes.position;
+      for (let k = 0; k < pos.count; k++) {
+        pos.setXYZ(k, pos.getX(k) * fishScaleFactor, pos.getY(k) * fishScaleFactor, pos.getZ(k) * fishScaleFactor);
+      }
+      pos.needsUpdate = true;
+    });
+  }
+
+  const scaleGeo = new THREE.ConeGeometry(0.072, 0.165, 5);
+  scaleGeo.rotateX(Math.PI / 2);
+  const scaleMat = new THREE.MeshStandardMaterial({
+    color: 0x66e4ff,
+    emissive: 0x1e7ec2,
+    emissiveIntensity: 1.05,
+    roughness: 0.2,
+    metalness: 0.72,
+    transparent: true,
+    opacity: 0.92
+  });
+  const scalesPerSeg = 12;
+  const totalScales = (electricFish.numSegs - 2) * scalesPerSeg;
+  const scaleInst = new THREE.InstancedMesh(scaleGeo, scaleMat, totalScales);
+  scaleInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  electricFish.group.add(scaleInst);
+
+  const mainBoltCount = 28;
+  const branchBoltCount = 15;
+  const segsPerBolt = 9;
+  const mainBolts = [];
+  const branchBolts = [];
+
+  for (let b = 0; b < mainBoltCount; b++) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(segsPerBolt * 3), 3));
+    const mat = new THREE.LineBasicMaterial({
+      color: b % 3 === 0 ? 0xffffff : (b % 2 === 0 ? 0x4df2ff : 0xd966ff),
+      transparent: true,
+      opacity: 1.0,
+      blending: THREE.AdditiveBlending
+    });
+    const line = new THREE.Line(geo, mat);
+    electricFish.group.add(line);
+    mainBolts.push({ geo, mat, segsPerBolt });
+  }
+
+  for (let k = 0; k < branchBoltCount; k++) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(4 * 3), 3));
+    const mat = new THREE.LineBasicMaterial({
+      color: k % 2 === 0 ? 0x7df9ff : 0xe480ff,
+      transparent: true,
+      opacity: 0.98,
+      blending: THREE.AdditiveBlending
+    });
+    const line = new THREE.Line(geo, mat);
+    electricFish.group.add(line);
+    branchBolts.push({ geo, mat });
+  }
+
+  function buildZigzagPoints(pA, pB, count, zigAmp, outPts) {
+    const dir = new THREE.Vector3().subVectors(pB, pA);
+    const len = Math.max(0.001, dir.length());
+    const nDir = dir.clone().normalize();
+    const sideA = new THREE.Vector3().crossVectors(nDir, new THREE.Vector3(0, 1, 0));
+    if (sideA.lengthSq() < 0.001) sideA.set(1, 0, 0);
+    sideA.normalize();
+    const sideB = new THREE.Vector3().crossVectors(nDir, sideA).normalize();
+
+    for (let i = 0; i < count; i++) {
+      const u = i / (count - 1);
+      const pt = new THREE.Vector3().lerpVectors(pA, pB, u);
+      if (i > 0 && i < count - 1) {
+        const sign = (i % 2 === 0 ? 1 : -1) * (0.65 + Math.random() * 0.55);
+        const amp = zigAmp * Math.sin(u * Math.PI) * (0.45 + len * 0.5);
+        pt.addScaledVector(sideA, sign * amp);
+        pt.addScaledVector(sideB, (Math.random() - 0.5) * amp * 1.15);
+      }
+      outPts[i] = pt;
+    }
+  }
+
+  const origDischarge = electricFish.dischargeStun.bind(electricFish);
+  electricFish.dischargeStun = function(silent = false) {
+    electricFish._stunBoost = 1.0;
+    if (typeof electricFlashLight !== "undefined" && electricFlashLight) {
+      electricFlashLight.position.copy(electricFish.segs[0]);
+      electricFlashLight.intensity = 15.0;
+    }
+    for (let i = 0; i < 18; i++) {
+      const seg = electricFish.segs[Math.floor(Math.random() * Math.min(electricFish.numSegs, 15))];
+      const end = seg.clone().add(new THREE.Vector3(
+        THREE.MathUtils.randFloat(-2.6, 2.6),
+        THREE.MathUtils.randFloat(-2.0, 2.0),
+        THREE.MathUtils.randFloat(-2.6, 2.6)
+      ));
+      if (typeof lightningArcs !== "undefined" && typeof Lightning3D === "function") {
+        lightningArcs.push(new Lightning3D(seg, end));
+      }
+    }
+    origDischarge(silent);
+  };
+
+  const dummy = new THREE.Object3D();
+  const upVec = new THREE.Vector3(0, 1, 0);
+  const scratchPts = [];
+
+  setInterval(() => {
+    const t = (typeof clock !== "undefined" && clock) ? clock.elapsedTime : performance.now() * 0.001;
+
+    // 繪製水波光影紋理
+    if (scene._causticCtx && scene._causticTex && scene._causticCanvas) {
+      const ctx = scene._causticCtx;
+      const w = scene._causticCanvas.width;
+      const h = scene._causticCanvas.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = "rgba(130, 235, 255, 0.22)";
+      ctx.lineWidth = 2;
+      for (let r = 0; r < 10; r++) {
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 16) {
+          const y = ((r * 26) + Math.sin(x * 0.04 + t * 1.4 + r) * 10 + Math.cos(x * 0.02 - t) * 6 + h) % h;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      scene._causticTex.needsUpdate = true;
+    }
+
+    if (scene._topCausticLight) {
+      scene._topCausticLight.intensity = 2.5 + Math.sin(t * 2.1) * 0.55;
+      scene._topCausticLight.position.x = -1.2 + Math.sin(t * 0.6) * 1.4;
+    }
+
+    // 更新流動水流感絲線
+    if (scene._waterStreams) {
+      scene._waterStreams.forEach((st) => {
+        const driftX = Math.sin(t * st.speed + st.phase) * 0.65;
+        const driftY = Math.cos(t * st.speed * 0.7 + st.phase) * 0.08;
+        const pos = st.line.geometry.attributes.position;
+        for (let k = 0; k < 9; k++) {
+          const u = k / 8;
+          pos.setXYZ(
+            k,
+            st.baseX + driftX + u * st.len,
+            st.baseY + driftY + Math.sin(u * Math.PI * 2 + t * 1.7 + st.phase) * 0.08,
+            st.baseZ + Math.cos(u * Math.PI + st.phase) * 0.06
+          );
+        }
+        pos.needsUpdate = true;
+      });
+    }
+
+    // 更新多層深海雪沉降
+    if (scene._extraSnowLayers) {
+      scene._extraSnowLayers.forEach((layer) => {
+        const pos = layer.geo.attributes.position;
+        for (let i = 0; i < layer.count; i++) {
+          let x = pos.getX(i) + Math.sin(t * 0.55 + i * 0.7) * 0.004;
+          let y = pos.getY(i) - layer.fallSpeed * 0.045;
+          let z = pos.getZ(i) + Math.cos(t * 0.4 + i) * 0.002;
+          if (y < -2.9) {
+            y = 2.4;
+            x = THREE.MathUtils.randFloat(-11, 11);
+          }
+          pos.setXYZ(i, x, y, z);
+        }
+        pos.needsUpdate = true;
+      });
+    }
+
+    if (!electricFish || !electricFish.segs || electricFish.segs.length < 3) return;
+    const head = electricFish.segs[0];
+    const fwd = electricFish.vel ? electricFish.vel.clone().normalize() : new THREE.Vector3(1, 0, 0);
+    if (fwd.lengthSq() < 0.001) fwd.set(1, 0, 0);
+    const right = new THREE.Vector3().crossVectors(fwd, upVec).normalize();
+    if (right.lengthSq() < 0.01) right.set(0, 0, 1);
+    const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
+
+    let idx = 0;
+    for (let i = 1; i < electricFish.numSegs - 1; i++) {
+      const p = electricFish.segs[i];
+      const r = electricFish.radii[i] * 0.98;
+      const tan = new THREE.Vector3().subVectors(
+        electricFish.segs[i - 1],
+        electricFish.segs[Math.min(electricFish.numSegs - 1, i + 1)]
+      ).normalize();
+      const segR = new THREE.Vector3().crossVectors(tan, up).normalize();
+      const segU = new THREE.Vector3().crossVectors(segR, tan).normalize();
+      for (let j = 0; j < scalesPerSeg; j++) {
+        const ang = (j / scalesPerSeg) * Math.PI * 2 + (i % 2) * (Math.PI / scalesPerSeg);
+        const sx = p.x + segR.x * Math.cos(ang) * r * 0.88 + segU.x * Math.sin(ang) * r * 1.12;
+        const sy = p.y + segR.y * Math.cos(ang) * r * 0.88 + segU.y * Math.sin(ang) * r * 1.12;
+        const sz = p.z + segR.z * Math.cos(ang) * r * 0.88 + segU.z * Math.sin(ang) * r * 1.12;
+        dummy.position.set(sx, sy, sz);
+        dummy.lookAt(sx + tan.x, sy + tan.y, sz + tan.z);
+        const sf = THREE.MathUtils.clamp(r * 3.6, 0.35, 1.8);
+        dummy.scale.set(sf, sf, sf * 1.35);
+        dummy.updateMatrix();
+        scaleInst.setMatrixAt(idx++, dummy.matrix);
+      }
+    }
+    scaleInst.instanceMatrix.needsUpdate = true;
+
+    if (electricFish._stunBoost > 0) {
+      electricFish._stunBoost = Math.max(0, electricFish._stunBoost - 0.045);
+    }
+    if (typeof electricFlashLight !== "undefined" && electricFlashLight) {
+      electricFlashLight.position.copy(head);
+      electricFlashLight.intensity = Math.max(0, (electricFlashLight.intensity || 0) - 0.85);
+    }
+
+    const activeMain = electricFish._stunBoost > 0.05 ? mainBoltCount : 22;
+    const zigAmp = 0.28 + (electricFish._stunBoost || 0) * 0.65;
+
+    for (let b = 0; b < mainBoltCount; b++) {
+      const bolt = mainBolts[b];
+      if (b >= activeMain) { bolt.mat.opacity = 0; continue; }
+      const sIdx = Math.floor(Math.random() * (electricFish.numSegs - 3));
+      const eIdx = Math.min(electricFish.numSegs - 1, sIdx + Math.floor(Math.random() * 5) + 2);
+      const rA = (electricFish.radii[sIdx] || 0.2) * (0.95 + Math.random() * 0.5);
+      const rB = (electricFish.radii[eIdx] || 0.14) * (0.95 + Math.random() * 0.6);
+      const angA = Math.random() * Math.PI * 2;
+      const angB = Math.random() * Math.PI * 2;
+      const pA = electricFish.segs[sIdx].clone()
+        .addScaledVector(right, Math.cos(angA) * rA)
+        .addScaledVector(up, Math.sin(angA) * rA);
+      const pB = electricFish.segs[eIdx].clone()
+        .addScaledVector(right, Math.cos(angB) * rB)
+        .addScaledVector(up, Math.sin(angB) * rB);
+
+      buildZigzagPoints(pA, pB, bolt.segsPerBolt, zigAmp, scratchPts);
+      const pos = bolt.geo.attributes.position;
+      for (let k = 0; k < bolt.segsPerBolt; k++) {
+        pos.setXYZ(k, scratchPts[k].x, scratchPts[k].y, scratchPts[k].z);
+      }
+      pos.needsUpdate = true;
+      bolt.mat.opacity = Math.min(1, 0.85 + (electricFish._stunBoost || 0) * 0.15 + Math.random() * 0.2);
+
+      if (b < branchBoltCount) {
+        const br = branchBolts[b];
+        const originPt = scratchPts[Math.floor(bolt.segsPerBolt * 0.5)];
+        const forkDir = right.clone()
+          .multiplyScalar((Math.random() > 0.5 ? 1 : -1) * (0.4 + (electricFish._stunBoost || 0) * 0.55))
+          .addScaledVector(up, (Math.random() - 0.5) * 0.45)
+          .addScaledVector(fwd, (Math.random() - 0.5) * 0.35);
+        const forkEnd = originPt.clone().add(forkDir);
+        const bPts = [];
+        buildZigzagPoints(originPt, forkEnd, 4, zigAmp * 0.75, bPts);
+        const bPos = br.geo.attributes.position;
+        for (let m = 0; m < 4; m++) bPos.setXYZ(m, bPts[m].x, bPts[m].y, bPts[m].z);
+        bPos.needsUpdate = true;
+        br.mat.opacity = bolt.mat.opacity * 0.92;
+      }
+    }
+  }, 45);
+}
+setTimeout(enhanceSceneAndFish, 300);
+
+// --- 原創生物與水波合成音效 ---
+(function initOriginalBioAndWaterAudio() {
+  if (window._bioWaterAudioReady) return;
+  window._bioWaterAudioReady = true;
+
+  let ctx = null;
+  let masterGain = null;
+  let waterGain = null;
+  let waterFilter = null;
+  let lfoOsc = null;
+  let started = false;
+  let muted = false;
+  const NORMAL_MASTER_GAIN = 2.6;
+
+  function createToggleButton() {
+    if (document.getElementById("bio-water-sound-toggle")) return;
+    const btn = document.createElement("button");
+    btn.id = "bio-water-sound-toggle";
+    btn.type = "button";
+    btn.textContent = "SOUND: ON";
+    btn.style.cssText = [
+      "position:fixed",
+      "top:16px",
+      "right:16px",
+      "z-index:9999",
+      "padding:8px 14px",
+      "border-radius:999px",
+      "border:1px solid rgba(125,245,255,0.55)",
+      "background:rgba(8,26,42,0.82)",
+      "color:#9ef6ff",
+      "font-family:monospace,sans-serif",
+      "font-size:13px",
+      "font-weight:700",
+      "letter-spacing:0.06em",
+      "cursor:pointer",
+      "backdrop-filter:blur(6px)",
+      "box-shadow:0 4px 14px rgba(0,0,0,0.35)"
+    ].join(";");
+
+    function syncLabel() {
+      btn.textContent = muted ? "SOUND: OFF" : "SOUND: ON";
+      btn.style.borderColor = muted ? "rgba(255,140,140,0.55)" : "rgba(125,245,255,0.65)";
+      btn.style.color = muted ? "#ffb3b3" : "#9ef6ff";
+    }
+
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const c = ensureContext();
+      if (!c) return;
+      muted = !muted;
+      if (masterGain) {
+        masterGain.gain.setTargetAtTime(muted ? 0.0001 : NORMAL_MASTER_GAIN, c.currentTime, 0.04);
+      }
+      if (!muted && c.state === "suspended") {
+        c.resume();
+      }
+      syncLabel();
+    });
+
+    document.body.appendChild(btn);
+  }
+
+  function ensureContext() {
+    if (ctx) {
+      if (!muted && ctx.state === "suspended") ctx.resume();
+      return ctx;
+    }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    ctx = new AudioCtx();
+
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -8;
+    compressor.knee.value = 16;
+    compressor.ratio.value = 5;
+    compressor.attack.value = 0.003;
+    compressor.release.value = 0.12;
+
+    masterGain = ctx.createGain();
+    masterGain.gain.value = muted ? 0.0001 : NORMAL_MASTER_GAIN;
+
+    masterGain.connect(compressor);
+    compressor.connect(ctx.destination);
+
+    // 1. 水波聲音：深海冰下波浪低頻 + 緩慢起伏
+    const bufferSize = ctx.sampleRate * 2;
+    const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.950 * b2 + white * 0.048;
+      data[i] = (b0 + b1 + b2 + white * 0.12) * 0.72;
+    }
+
+    const noiseSource = ctx.createBufferSource();
+    noiseSource.buffer = noiseBuffer;
+    noiseSource.loop = true;
+
+    waterFilter = ctx.createBiquadFilter();
+    waterFilter.type = "lowpass";
+    waterFilter.frequency.value = 380;
+    waterFilter.Q.value = 1.9;
+
+    waterGain = ctx.createGain();
+    waterGain.gain.value = 0.24;
+
+    lfoOsc = ctx.createOscillator();
+    lfoOsc.type = "sine";
+    lfoOsc.frequency.value = 0.24;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 190;
+    lfoOsc.connect(lfoGain);
+    lfoGain.connect(waterFilter.frequency);
+
+    noiseSource.connect(waterFilter);
+    waterFilter.connect(waterGain);
+    waterGain.connect(masterGain);
+
+    noiseSource.start();
+    lfoOsc.start();
+    started = true;
+    return ctx;
+  }
+
+  // 發光苔：低沉溫差共鳴脈動（偏溫暖低頻與雙和聲，與電感魚區分）
+  function playMossPulse() {
+    if (muted) return;
+    const c = ensureContext();
+    if (!c || c.state !== "running" || !masterGain) return;
+    const now = c.currentTime;
+
+    const osc1 = c.createOscillator();
+    const osc2 = c.createOscillator();
+    const gain = c.createGain();
+
+    osc1.type = "sine";
+    osc1.frequency.setValueAtTime(56, now);
+    osc1.frequency.exponentialRampToValueAtTime(96, now + 0.45);
+    osc1.frequency.exponentialRampToValueAtTime(52, now + 1.3);
+
+    osc2.type = "triangle";
+    osc2.frequency.setValueAtTime(112, now);
+    osc2.frequency.exponentialRampToValueAtTime(178, now + 0.5);
+    osc2.frequency.exponentialRampToValueAtTime(84, now + 1.3);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.24, now + 0.22);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+
+    osc1.connect(gain);
+    osc2.connect(gain);
+    gain.connect(masterGain);
+
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + 1.4);
+    osc2.stop(now + 1.4);
+  }
+
+  // 發光苔：釋放孢子的細緻微粒聲響
+  function playSporeBurstSound() {
+    if (muted) return;
+    const c = ensureContext();
+    if (!c || c.state !== "running" || !masterGain) return;
+    const now = c.currentTime;
+    for (let i = 0; i < 14; i++) {
+      const delay = i * 0.028 + Math.random() * 0.018;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = "sine";
+      const baseFreq = 580 + Math.random() * 1250;
+      osc.frequency.setValueAtTime(baseFreq, now + delay);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.5, now + delay + 0.12);
+
+      gain.gain.setValueAtTime(0.0001, now + delay);
+      gain.gain.linearRampToValueAtTime(0.18, now + delay + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.13);
+
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(now + delay);
+      osc.stop(now + delay + 0.14);
+    }
+  }
+
+  // 電感魚：銳利電磁脈衝跳動（偏高頻電感感，與發光苔低頻共鳴明顯不同）
+  function playFishSenseTick() {
+    if (muted) return;
+    const c = ensureContext();
+    if (!c || c.state !== "running" || !masterGain) return;
+    const now = c.currentTime;
+
+    for (let p = 0; p < 3; p++) {
+      const t0 = now + p * 0.055;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      const filter = c.createBiquadFilter();
+
+      osc.type = "sawtooth";
+      const fStart = 420 + Math.random() * 260;
+      osc.frequency.setValueAtTime(fStart, t0);
+      osc.frequency.exponentialRampToValueAtTime(160, t0 + 0.075);
+
+      filter.type = "bandpass";
+      filter.frequency.value = 1150;
+      filter.Q.value = 2.8;
+
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(0.2, t0 + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.08);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(masterGain);
+
+      osc.start(t0);
+      osc.stop(t0 + 0.085);
+    }
+  }
+
+  // 電感魚：放電電弧爆裂 + 水波湧動
+  function playFishDischargeSound() {
+    if (muted) return;
+    const c = ensureContext();
+    if (!c || c.state !== "running" || !masterGain) return;
+    const now = c.currentTime;
+
+    const len = Math.floor(c.sampleRate * 0.36);
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const env = Math.pow(1 - i / len, 1.7);
+      const crack = Math.sin(i * 0.78) * Math.random();
+      ch[i] = ((Math.random() * 2 - 1) * 0.8 + crack * 0.85) * env;
+    }
+    const srcNode = c.createBufferSource();
+    srcNode.buffer = buf;
+
+    const bp = c.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(1900, now);
+    bp.frequency.exponentialRampToValueAtTime(300, now + 0.32);
+    bp.Q.value = 1.6;
+
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.65, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+
+    srcNode.connect(bp);
+    bp.connect(g);
+    g.connect(masterGain);
+    srcNode.start(now);
+
+    if (waterFilter && waterGain) {
+      waterFilter.frequency.cancelScheduledValues(now);
+      waterFilter.frequency.setValueAtTime(620, now);
+      waterFilter.frequency.exponentialRampToValueAtTime(380, now + 0.95);
+      waterGain.gain.cancelScheduledValues(now);
+      waterGain.gain.setValueAtTime(0.36, now);
+      waterGain.gain.exponentialRampToValueAtTime(0.24, now + 1.0);
+    }
+  }
+
+  window.triggerDischargeSound = playFishDischargeSound;
+
+  function hookTargets() {
+    if (typeof mossColony !== "undefined" && mossColony && !mossColony._soundHooked) {
+      mossColony._soundHooked = true;
+      const origBurst = mossColony.burstSpores.bind(mossColony);
+      mossColony.burstSpores = function() {
+        playSporeBurstSound();
+        return origBurst();
+      };
+    }
+    if (typeof electricFish !== "undefined" && electricFish && !electricFish._soundHooked) {
+      electricFish._soundHooked = true;
+      const origDischarge = electricFish.dischargeStun.bind(electricFish);
+      electricFish.dischargeStun = function(silent) {
+        playFishDischargeSound();
+        return origDischarge(true);
+      };
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", createToggleButton);
+  } else {
+    createToggleButton();
+  }
+
+  window.addEventListener("pointerdown", () => {
+    createToggleButton();
+    ensureContext();
+    hookTargets();
+  }, { passive: true });
+
+  setInterval(() => {
+    createToggleButton();
+    hookTargets();
+    if (muted || !started || !ctx || ctx.state !== "running") return;
+    if (Math.random() < 0.75) playMossPulse();
+    if (Math.random() < 0.82) playFishSenseTick();
+  }, 1050);
+})();
